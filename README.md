@@ -4,16 +4,18 @@ A practice quiz for a cell biology final: 83 multiple-choice questions and 13 di
 
 ## Get it and run it
 
+> **This repository is private.** Ask the owner to invite you (GitHub → repo **Settings → Collaborators**), accept the invite, and sign in. Then use any option below. With the GitHub CLI, `gh repo clone J8evenAmber/cellbio-quiz` handles sign-in for you. For curl on a private repo, add a token: `curl -L -H "Authorization: token $(gh auth token)" ...`
+
 **Option A: with git**
 ```bash
-git clone https://github.com/YOUR-USERNAME/cellbio-quiz.git
+git clone https://github.com/J8evenAmber/cellbio-quiz.git
 cd cellbio-quiz
 ./start.sh
 ```
 
 **Option B: without git (curl)**
 ```bash
-curl -L https://github.com/YOUR-USERNAME/cellbio-quiz/archive/refs/heads/main.tar.gz | tar xz
+curl -L https://github.com/J8evenAmber/cellbio-quiz/archive/refs/heads/main.tar.gz | tar xz
 cd cellbio-quiz-main
 ./start.sh
 ```
