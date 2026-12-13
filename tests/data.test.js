@@ -55,6 +55,7 @@ test('MC explanations are complete', () => {
   for (const m of MC) {
     assert.ok(typeof m.explain === 'string' && m.explain.length >= 80, m.id + ' explain too short');
     assert.ok(sentences(m.explain) >= 2, m.id + ' explain needs >= 2 sentences');
+    assert.ok(sentences(m.explain) <= 3, m.id + ' explain needs <= 3 sentences');
     assert.ok(Array.isArray(m.whyWrong) && m.whyWrong.length === 4, m.id + ' whyWrong length');
     assert.strictEqual(m.whyWrong[m.answer], null, m.id + ' whyWrong[answer] must be null');
     m.whyWrong.forEach((w, i) => {

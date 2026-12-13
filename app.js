@@ -11,6 +11,7 @@
   const $progressFill = document.getElementById('progress-fill');
   const $progressLabel = document.getElementById('progress-label');
   const NO_SERVER = "Progress can't be saved — start the quiz with start.sh (or start.command / start.bat).";
+  const saveError = status => `Progress couldn't be saved (server error ${status}). Your answers are still here — try Save & exit again.`;
   const STALE = 'Newer progress was saved in another window. Reload to continue.';
 
   let settings = { topics: TOPICS.slice(), kinds: ['mc', 'diagram'], shuffle: true };
@@ -45,7 +46,7 @@
         body: JSON.stringify(Q.makeSave(rev, snap.run, snap.missed)) });
       if (res.status === 200) { rev = (await res.json()).rev; banner(''); }
       else if (res.status === 409) { canSave = false; blockInput(); banner(STALE, true); }
-      else banner(NO_SERVER);
+      else banner(saveError(res.status));
     } catch (e) { banner(NO_SERVER); }
   }
   // After a 409 nothing more can be saved, so stop all quiz input; only the banner's Reload works.
@@ -111,11 +112,18 @@
       el('p', { class: 'muted' }, 'Keyboard: ', el('kbd', {}, '1'), '–', el('kbd', {}, '4'), ' answer, ', el('kbd', {}, '←'), ' ', el('kbd', {}, '→'), ' navigate, ', el('kbd', {}, 'Enter'), ' next.')));
   }
 
+  // A new run starts with clean in-memory UI state (Resume within the page session keeps it).
+  function resetRunUi() {
+    for (const k of Object.keys(drafts)) delete drafts[k];
+    for (const k of Object.keys(labelOrder)) delete labelOrder[k];
+  }
+
   function start(onlyIds, warn) {
     const opts = onlyIds ? Object.assign({ onlyIds }, ALL) : settings;
     const items = Q.filterItems(QUIZ, opts);
     if (!items.length) { warn.textContent = 'No questions match. Pick at least one topic and one question type.'; return; }
     if (saved && !saved.finished && !confirm('Replace your unfinished run?')) return;
+    resetRunUi();
     setRun(Q.newRun(items, { topics: opts.topics.slice(), kinds: opts.kinds.slice(), shuffle: settings.shuffle }));
     show();
   }
@@ -123,8 +131,13 @@
   // ---------- Quiz ----------
   const curItem = () => BY_ID[run.order[run.index]];
   const setRun = r => { run = saved = r; };
-  const go = i => { setRun(Q.goTo(run, i)); show(); };
+  const go = i => { setRun(Q.goTo(run, i)); persist(); show(); };
   function next() { if (run.index >= run.order.length - 1) end(); else go(run.index + 1); }
+  function confirmEnd() {
+    const n = Q.runStats(run, BY_ID).skippedIds.length;
+    if (n && !confirm(`End this run? ${n} ${n === 1 ? 'question is' : 'questions are'} unanswered.`)) return;
+    end();
+  }
   function end() {
     const f = Q.finishRun(run, missed, BY_ID);
     setRun(f.run); missed = f.missed; persist(); results();
@@ -145,7 +158,7 @@
     const meta = el('div', { class: 'meta' }, el('span', { class: 'chip' }, item.topic),
       el('span', { class: 'muted' }, `Slide ${item.slide}`));
     const actions = el('div', { class: 'actions' },
-      el('button', { class: 'link', onclick: end }, 'End & see results'),
+      el('button', { class: 'link', onclick: confirmEnd }, 'End & see results'),
       el('span', { style: 'flex:1' }),
       el('button', { onclick: exit }, 'Save & exit'),
       el('button', { disabled: run.index === 0, onclick: () => go(run.index - 1) }, '← Previous'),
@@ -153,7 +166,7 @@
     const body = item.kind === 'mc' ? mcBody(item) : diagramBody(item);
     app.replaceChildren(el('div', { class: 'card' }, navigator(), meta, body, actions));
     keyHandler = e => {
-      if (e.ctrlKey || e.metaKey || e.altKey) return;
+      if (e.ctrlKey || e.metaKey || e.altKey || e.shiftKey) return;
       const tag = e.target.tagName;
       if (tag === 'SELECT' || tag === 'INPUT') return;
       const locked = !!run.answers[item.id];
@@ -228,7 +241,10 @@
         el('div', {}, el('div', { class: 'blanks' }, rows.map(r => r.row)), el('div', { style: 'margin-top:12px' }, status),
           ans ? null : el('div', { class: 'actions' },
             el('button', { onclick: () => lock(Q.answerDiagram(run, item, picks(), true)) }, 'Reveal answers'),
-            el('button', { onclick: () => lock(Q.answerDiagram(run, item, picks(), false)) }, 'Check')))));
+            el('button', { onclick: () => {
+              if (picks().every(v => !v) && !confirm('Check with every blank empty? This locks the diagram as wrong.')) return;
+              lock(Q.answerDiagram(run, item, picks(), false));
+            } }, 'Check')))));
   }
 
   // ---------- Results ----------

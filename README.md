@@ -40,7 +40,9 @@ The quiz opens at **http://localhost:8000**. Press `Ctrl+C` (or close the window
 - Answered questions are locked: you can revisit them to review, but not change them. A multiple-choice answer shows why your pick was wrong, then the correct answer with its explanation and slide.
 - Diagrams: choose a label for each numbered box, then press **Check** (or **Reveal answers**). Either one locks the diagram and explains each label. **Show slide labels** shows the original figure.
 - **Save & exit** stores your place; **Resume** on the home screen picks up where you left off, even after closing the browser or restarting the quiz. **End & see results** finishes the run and updates your missed list; **Retry missed** practices those again.
-- Progress is saved on your computer in `saves/progress.json` (not in the browser). Delete that file to reset everything. Python is required, because the saves are written by the small local server that `start.sh` runs. If the page can't reach it, a red banner says progress can't be saved.
+- Your place and answers are saved as you go, on your computer in `saves/progress.json` (not in the browser), so you can close the tab and **Resume** later. Python is required, because the saves are written by the small local server that `start.sh` runs. If the page can't reach it, a red banner says progress can't be saved.
+- **Reset:** delete `saves/progress.json` to reset everything. Close the quiz tab first, or it may write the file again.
+- **Updating:** if you download a new version, copy your `saves/` folder into it to keep your progress.
 
 ## Editing content
 - **Multiple choice:** `data/questions.js`, one entry per line: `[id, topic, slide, question, [4 options], correctIndex, explanation, whyWrong]`, where `whyWrong` is 4 entries (`null` at the correct one). Options are shuffled when shown. Diagram label explanations are in `data/diagram_explain.js`.

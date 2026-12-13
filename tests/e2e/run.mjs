@@ -1,7 +1,7 @@
 // Dev-only end-to-end check: real server.py + headless Chrome over CDP.
 // Run: node tests/e2e/run.mjs   (needs Google Chrome and python3; not part of `node --test`)
 import { spawn } from 'node:child_process';
-import { mkdtempSync, rmSync } from 'node:fs';
+import { mkdtempSync, rmSync, mkdirSync, chmodSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -95,6 +95,22 @@ const answerMC = (p, right) => p.ev(`(()=>{
   const b = [...document.querySelectorAll('.choice')].find(b => b.lastElementChild.textContent === target);
   b.click(); return item.id; })()`);
 const navSquare = (p, n) => p.ev(`(()=>{const s=document.querySelectorAll('#nav .sq')[${n - 1}]; s.click(); return true})()`);
+// After a resume, square 1 is green (correct) and square 2 is red (wrong).
+const navMarksKept = p => p.ev(`document.querySelectorAll('#nav .sq')[0].classList.contains('correct') && document.querySelectorAll('#nav .sq')[1].classList.contains('wrong')`);
+// Real CDP input (not JS .click()): a mouse click at the centre of the nth element matching sel.
+const realClick = async (p, sel, n = 0) => {
+  const pt = await p.ev(`(()=>{const r=document.querySelectorAll(${JSON.stringify(sel)})[${n}].getBoundingClientRect();return {x:r.x+r.width/2,y:r.y+r.height/2}})()`);
+  await p.send('Input.dispatchMouseEvent', { type: 'mousePressed', x: pt.x, y: pt.y, button: 'left', clickCount: 1 });
+  await p.send('Input.dispatchMouseEvent', { type: 'mouseReleased', x: pt.x, y: pt.y, button: 'left', clickCount: 1 });
+};
+const realKey = async (p, k, code, vk) => {
+  await p.send('Input.dispatchKeyEvent', { type: 'keyDown', key: k, code, windowsVirtualKeyCode: vk, text: k.length === 1 ? k : undefined });
+  await p.send('Input.dispatchKeyEvent', { type: 'keyUp', key: k, code, windowsVirtualKeyCode: vk });
+};
+// Translation only, no shuffle (5 MC then 1 diagram).
+const pickTranslation = p => p.ev(`(()=>{[...document.querySelectorAll('button.link')].find(b=>b.textContent==='None').click();
+  [...document.querySelectorAll('.topics label')].find(l=>l.textContent.startsWith('Translation')).querySelector('input').click();
+  [...document.querySelectorAll('.opts label')].find(l=>l.textContent.startsWith('Shuffle')).querySelector('input').click();})()`);
 const homeResume = p => p.ev(`(()=>{const b=[...document.querySelectorAll('button')].find(b=>b.textContent.startsWith('Resume'));return b?b.textContent.trim():''})()`);
 
 let b1, b2;
@@ -157,7 +173,7 @@ try {
   await p.until(`!!document.querySelector('.qtext')`);
   const at5 = await p.text('#progress-label');
   check('Resume lands on question 5', at5.startsWith('5 '), at5);
-  check('resumed navigator keeps green and red marks', await a_navLocked(p));
+  check('resumed navigator keeps green and red marks', await navMarksKept(p));
   await navSquare(p, 6);
   await p.until(`document.querySelectorAll('.blank select').length > 0`);
   await p.ev(`(()=>{const d=window.QUIZ_DIAGRAMS.find(d=>d.topic==='Translation'); const sels=[...document.querySelectorAll('.blank select')];
@@ -173,6 +189,7 @@ try {
   await p.ev(`window.__c = 0; window.confirm = () => { window.__c++; return true; }`);
   await p.clickBtn('End & see results');
   await p.until(`!!document.querySelector('.score')`);
+  await p.ev(`window.__c = 0`);
   await p.clickBtn('Back to topics');
   const hb = () => p.ev(`({last:[...document.querySelectorAll('button')].some(b=>b.textContent==='View last results'), resume:[...document.querySelectorAll('button')].some(b=>b.textContent.startsWith('Resume'))})`);
   const h1 = await hb();
@@ -227,8 +244,13 @@ try {
   const after = await p.ev(`document.querySelectorAll('#nav .sq.correct, #nav .sq.wrong').length`);
   check('quiz input is blocked after the 409 (mouse and keyboard)', before === after && await p.ev(`document.getElementById('app').inert`), [before, after]);
   const putsBefore = p.puts;
-  await navSquare(p, 3); await p.until(`document.querySelector('.choice:not(:disabled)')`);
-  await answerMC(p, true); await sleep(500);
+  const labelBefore = await p.text('#progress-label');
+  await realClick(p, '#nav .sq', 2);
+  await realClick(p, '.choice', 0);
+  await realKey(p, '2', 'Digit2', 50);
+  await realKey(p, 'ArrowLeft', 'ArrowLeft', 37);
+  await sleep(500);
+  check('real input after 409 changes nothing', (await p.text('#progress-label')) === labelBefore, [labelBefore, await p.text('#progress-label')]);
   check('no further PUTs after 409', p.puts === putsBefore, [putsBefore, p.puts]);
 
   // ---- 7b. keyboard: Enter on a focused button, modifier keys ----
@@ -247,10 +269,12 @@ try {
   await press('1', 4, { code: 'Digit1', windowsVirtualKeyCode: 49 });
   await press('1', 2, { code: 'Digit1', windowsVirtualKeyCode: 49 });
   await press('2', 1, { code: 'Digit2', windowsVirtualKeyCode: 50 });
-  check('Meta/Ctrl/Alt+digit leave the question unanswered', await unanswered());
+  await press('3', 8, { code: 'Digit3', windowsVirtualKeyCode: 51 });
+  check('Meta/Ctrl/Alt/Shift+digit leave the question unanswered', await unanswered());
   await press('ArrowRight', 1, { code: 'ArrowRight', windowsVirtualKeyCode: 39 });
   await press('ArrowRight', 4, { code: 'ArrowRight', windowsVirtualKeyCode: 39 });
-  check('Alt/Cmd+Arrow do not navigate', (await kb.text('#progress-label')).startsWith('1 '), await kb.text('#progress-label'));
+  await press('ArrowRight', 8, { code: 'ArrowRight', windowsVirtualKeyCode: 39 });
+  check('Alt/Cmd/Shift+Arrow do not navigate', (await kb.text('#progress-label')).startsWith('1 '), await kb.text('#progress-label'));
   // lock the last (diagram) question, then Enter on the focused Save & exit button
   await navSquare(kb, 6);
   await kb.until(`document.querySelectorAll('.blank select').length > 0`);
@@ -266,6 +290,97 @@ try {
   check('run on disk is unfinished after keyboard Save & exit', !!disk.run && !disk.run.finished, disk.run && disk.run.finished);
   kb.close();
 
+  // ---- 7c. confirmations (A15) ----
+  const c = await openPage(b2);
+  await c.goto(url);
+  await c.ev(`window.__msgs = []; window.__ans = true; window.confirm = m => { window.__msgs.push(m); return window.__ans; }`);
+  await pickTranslation(c);
+  await c.clickBtn('Start');
+  await c.until(`document.querySelectorAll('#nav .sq').length === 6`);
+  const msgs = () => c.ev(`window.__msgs`);
+  check('Start over the unfinished run asks to replace it', (await msgs()).join('|') === 'Replace your unfinished run?', await msgs());
+  await c.ev(`window.__ans = false; window.__msgs = []`);
+  await c.clickBtn('End & see results');
+  check('End with 6 unanswered confirms with the count', (await msgs()).join('|') === 'End this run? 6 questions are unanswered.', await msgs());
+  check('declining End stays on the question', await c.ev(`!document.querySelector('.score') && !!document.querySelector('.qtext')`));
+  await navSquare(c, 6);
+  await c.until(`document.querySelectorAll('.blank select').length > 0`);
+  await c.ev(`window.__msgs = []`);
+  await c.clickBtn('Check');
+  check('Check with every blank empty confirms', (await msgs()).join('|') === 'Check with every blank empty? This locks the diagram as wrong.', await msgs());
+  check('declining Check leaves the diagram open', await c.ev(`[...document.querySelectorAll('.blank select')].every(s=>!s.disabled)`));
+  await c.ev(`window.__msgs = []`);
+  await c.ev(`(()=>{const s=document.querySelector('.blank select'); s.value=s.options[1].value; s.dispatchEvent(new Event('change'));})()`);
+  await c.clickBtn('Check');
+  check('Check with a pick chosen does not confirm', (await msgs()).length === 0 && await c.ev(`[...document.querySelectorAll('.blank select')].every(s=>s.disabled)`), await msgs());
+  await c.ev(`window.__msgs = []`);
+  await c.clickBtn('End & see results');
+  check('End with 5 unanswered confirms', (await msgs()).join('|') === 'End this run? 5 questions are unanswered.', await msgs());
+  for (let i = 1; i <= 5; i++) { await navSquare(c, i); await c.until(`document.querySelector('.choice:not(:disabled)')`); await answerMC(c, true); await c.until(`document.querySelector('.explain')`); }
+  await c.ev(`window.__msgs = []; window.__ans = false`);
+  await navSquare(c, 6);
+  await c.clickBtn('End & see results');
+  check('End with nothing unanswered does not confirm', (await msgs()).length === 0 && await c.until(`!!document.querySelector('.score')`), await msgs());
+
+  // ---- 7d. position is saved on navigation (A16) ----
+  const b5 = await launchBrowser();
+  const d = await openPage(b5);
+  await d.goto(url);
+  await d.ev(`window.confirm = () => true`);
+  await pickTranslation(d);
+  await d.clickBtn('Start');
+  await d.until(`document.querySelectorAll('#nav .sq').length === 6`);
+  // an unchecked diagram pick is kept within the run but cleared when a new run starts (A14)
+  await navSquare(d, 6);
+  await d.until(`document.querySelectorAll('.blank select').length > 0`);
+  await d.ev(`(()=>{const s=document.querySelector('.blank select'); s.value=s.options[1].value; s.dispatchEvent(new Event('change'));})()`);
+  await navSquare(d, 1); await navSquare(d, 6);
+  check('unchecked diagram pick is kept while navigating', await d.ev(`document.querySelector('.blank select').value !== ''`));
+  await d.clickBtn('Save & exit');
+  await d.until(`!!document.querySelector('.topics')`);
+  await d.clickBtn('Start');
+  await d.until(`document.querySelectorAll('#nav .sq').length === 6`);
+  await navSquare(d, 6);
+  await d.until(`document.querySelectorAll('.blank select').length > 0`);
+  check('unchecked diagram pick is cleared when a new run starts', await d.ev(`[...document.querySelectorAll('.blank select')].every(s=>s.value==='')`));
+  await navSquare(d, 1);
+  await d.clickBtn('Next', false);
+  await d.clickBtn('Next', false);
+  await d.clickBtn('Next', false);
+  await d.until(`document.getElementById('progress-label').textContent.startsWith('4 ')`);
+  const saved4 = await waitFor(async () => (await (await fetch(url + 'api/progress')).json()).run?.index === 3);
+  check('navigating without answering saves the position', !!saved4);
+  d.close(); b5.proc.kill('SIGKILL');
+  const b6 = await launchBrowser();
+  const d2 = await openPage(b6);
+  await d2.goto(url);
+  await d2.until(`[...document.querySelectorAll('button')].some(b=>b.textContent.startsWith('Resume'))`);
+  check('fresh browser Resume says question 4', (await homeResume(d2)) === 'Resume (question 4 of 6, 0 answered)', await homeResume(d2));
+  d2.close();
+
+  // ---- 7e. server error banner (A13): a second server whose save folder is read-only ----
+  const roDir = join(tmp, 'ro');
+  mkdirSync(roDir); chmodSync(roDir, 0o500);
+  const port2 = await freePort();
+  const server2 = spawn('python3', ['server.py', String(port2)], {
+    cwd: ROOT, stdio: 'ignore', env: { ...process.env, CELLBIO_SAVE_PATH: join(roDir, 'progress.json') } });
+  procs.push(server2);
+  const url2 = `http://127.0.0.1:${port2}/`;
+  if (!await waitFor(async () => (await fetch(url2 + 'api/progress')).ok, 8000)) throw new Error('server2 did not start');
+  const e = await openPage(b2);
+  await e.goto(url2);
+  await pickTranslation(e);
+  await e.clickBtn('Start');
+  await e.until(`document.querySelectorAll('#nav .sq').length === 6`);
+  await answerMC(e, true);
+  const errBanner = await e.until(`(()=>{const b=document.getElementById('banner');return b&&!b.hidden&&b.textContent.includes('server error 500')})()`);
+  const errText = await e.text('#banner');
+  check('write failure shows the server-error banner', !!errBanner && errText.includes("Progress couldn't be saved (server error 500). Your answers are still here — try Save & exit again.") && !errText.includes('start.sh'), errText);
+  check('answers stay in memory after a 500', await e.ev(`document.querySelectorAll('#nav .sq.correct').length === 1`));
+  chmodSync(roDir, 0o700);
+  await e.clickBtn('Save & exit');
+  check('retrying Save & exit after the fault clears the banner', !!await e.until(`document.getElementById('banner').hidden`));
+
   // ---- 8. kill the server -> can't-save banner ----
   server.kill('SIGKILL'); await sleep(400);
   await navSquare(bPage, 4); await bPage.until(`document.querySelector('.choice:not(:disabled)')`);
@@ -277,8 +392,12 @@ try {
   await bPage.goto(url).catch(() => {});
 
   // ---- 9. console errors ----
-  const expected = /Failed to load resource|ERR_CONNECTION|ERR_EMPTY|Failed to fetch|409|Conflict/i;
-  const bad = [...a.errors, ...p.errors, ...bPage.errors].filter(e => !expected.test(e));
+  // Only the failures this script causes on purpose: the 409 PUT and, after the server kill,
+  // refused connections, both for /api/progress; and the 500 on the read-only second server.
+  const expected409 = m => m.includes('/api/progress') && (/status of 409/.test(m) || /net::ERR_CONNECTION_REFUSED/.test(m));
+  const expected500 = m => m.includes('/api/progress') && /status of 500/.test(m);
+  const bad = [...a.errors, ...p.errors, ...bPage.errors, ...c.errors, ...d.errors, ...d2.errors].filter(m => !expected409(m))
+    .concat(e.errors.filter(m => !expected500(m)));
   check('no unexpected console errors', bad.length === 0, bad);
 } catch (e) {
   failures++;
@@ -289,7 +408,3 @@ try {
 console.log(failures ? `\n${failures} check(s) FAILED` : '\nall checks passed');
 process.exit(failures ? 1 : 0);
 
-async function a_navLocked(p) {
-  // square 1 should be green (correct) after resume
-  return p.ev(`document.querySelectorAll('#nav .sq')[0].classList.contains('correct') && document.querySelectorAll('#nav .sq')[1].classList.contains('wrong')`);
-}
