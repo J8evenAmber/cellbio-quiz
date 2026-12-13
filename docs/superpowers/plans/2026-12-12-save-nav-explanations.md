@@ -27,7 +27,7 @@
 2. Stale tab: a second window saves first, then the old tab answers → 409 → blocking "Newer progress was saved in another window. Reload to continue." banner, with no further PUTs. Tests in Task 1 (server 409) and Task 6 (e2e with two pages).
 3. Corrupt or foreign `progress.json` (hand-edited, old version, truncated): GET returns it, `parseSave` normalizes it to an empty save while keeping its `rev`, and the home screen loads. Tests in Task 1 (`test_corrupt_file_get_rev0`) and Task 2 (`parseSave tolerates garbage`).
 4. Resume after content changed (saved ids no longer exist): `restoreRun` drops unknown ids, clamps the index, and returns null if nothing is left. Test in Task 2.
-5. Resuming a run whose MC option order was saved: the same order shows (option text, not index, is the source of truth for the pick). Test in Task 2 (`newRun` stores `optionOrder`; `answerMC` records pick text).
+5. Resuming a run whose MC option order was saved: the same order shows (the pick is stored as the ORIGINAL option index, which is stable because option arrays never change order in data). Test in Task 2 (`newRun` stores `optionOrder`; `answerMC` records pick text).
 
 ---
 
