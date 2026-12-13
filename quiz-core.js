@@ -62,6 +62,7 @@
 
   function answerMC(run, item, pick) {
     if (run.answers[item.id]) return run;
+    if (!Number.isInteger(pick) || pick < 0 || pick > 3) return run;
     return withAnswer(run, item.id, { kind: 'mc', pick, correct: pick === item.answer });
   }
 
@@ -110,18 +111,37 @@
     };
   }
 
+  // Validates one saved answer against its item; returns a rebuilt answer (correctness
+  // recomputed from the item) or null if the shape is invalid.
+  function restoreAnswer(item, a) {
+    if (!isObj(a)) return null;
+    if (item.kind === 'mc') {
+      if (a.kind !== 'mc' || !Number.isInteger(a.pick) || a.pick < 0 || a.pick > 3) return null;
+      return { kind: 'mc', pick: a.pick, correct: gradeMC(item, a.pick) };
+    }
+    if (item.kind === 'diagram') {
+      if (a.kind !== 'diagram' || typeof a.revealed !== 'boolean') return null;
+      if (!Array.isArray(a.picks) || a.picks.length !== item.blanks.length || !a.picks.every(p => typeof p === 'string')) return null;
+      const picks = a.picks.slice();
+      const marks = gradeDiagram(item, picks);
+      return { kind: 'diagram', picks, marks, correct: !a.revealed && marks.every(Boolean), revealed: a.revealed };
+    }
+    return null;
+  }
+
   // Returns null for an invalid shape or when no known ids remain. An optionOrder entry for a
   // surviving MC item that is missing or not a permutation of [0,1,2,3] is regenerated (shuffled
   // fresh); entries for non-MC ids are dropped.
   function restoreRun(run, byId, rng) {
     if (!isObj(run) || !Array.isArray(run.order) || !run.order.every(x => typeof x === 'string')) return null;
     if (typeof run.index !== 'number' || !isObj(run.answers) || !isObj(run.optionOrder)) return null;
-    const order = run.order.filter(id => Object.prototype.hasOwnProperty.call(byId, id));
+    const order = run.order.filter((id, i) => Object.prototype.hasOwnProperty.call(byId, id) && run.order.indexOf(id) === i);
     if (!order.length) return null;
     const answers = {};
     const optionOrder = {};
     for (const id of order) {
-      if (isObj(run.answers[id])) answers[id] = run.answers[id];
+      const ans = restoreAnswer(byId[id], run.answers[id]);
+      if (ans) answers[id] = ans;
       if (byId[id].kind === 'mc') {
         optionOrder[id] = isPerm4(run.optionOrder[id]) ? run.optionOrder[id].slice() : shuffle([0, 1, 2, 3], rng);
       }

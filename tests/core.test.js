@@ -127,7 +127,7 @@ test('goTo clamps', () => {
   const run = Q.newRun(runItems(), {});
   const snap = clone(run);
   assert.strictEqual(Q.goTo(run, -3).index, 0);
-  assert.strictEqual(Q.goTo(run, 99).index, 2);
+  assert.strictEqual(Q.goTo(run, 99).index, run.order.length - 1);
   assert.strictEqual(Q.goTo(run, 1).index, 1);
   assert.deepStrictEqual(run, snap);
 });
@@ -196,7 +196,9 @@ test('restoreRun regenerates a bad optionOrder and fills a missing one', () => {
   const run = Q.newRun(items, {});
   run.optionOrder.m1 = [0, 0, 1, 2];
   delete run.optionOrder.m2;
+  const snap = clone(run);
   const r = Q.restoreRun(run, byIdOf(items));
+  assert.deepStrictEqual(run, snap);
   for (const id of ['m1', 'm2']) assert.deepStrictEqual([...r.optionOrder[id]].sort(), [0, 1, 2, 3]);
   assert.ok(!('d1' in r.optionOrder));
 });
@@ -227,4 +229,76 @@ test('parseSave tolerates garbage', () => {
 test('makeSave shape', () => {
   const run = Q.newRun(runItems(), {});
   assert.deepStrictEqual(Q.makeSave(4, run, ['a']), { version: 1, rev: 4, run, missed: ['a'] });
+});
+
+test('newRun with a fixed rng is deterministic', () => {
+  const items = runItems();
+  const run = Q.newRun(items, {}, () => 0);
+  assert.deepStrictEqual(run.order, ['m2', 'd1', 'm1']);
+  assert.deepStrictEqual(run.optionOrder, { m1: [1, 2, 3, 0], m2: [1, 2, 3, 0] });
+});
+
+test('newRun settings copy is independent of the caller object', () => {
+  const settings = { mode: 'all' };
+  const run = Q.newRun(runItems(), settings);
+  settings.mode = 'changed';
+  assert.deepStrictEqual(run.settings, { mode: 'all' });
+  run.settings.extra = 1;
+  assert.deepStrictEqual(settings, { mode: 'changed' });
+});
+
+test('restoreRun regenerates optionOrder deterministically with a given rng', () => {
+  const items = runItems();
+  const run = Q.newRun(items, {});
+  run.optionOrder.m1 = [9, 9, 9, 9];
+  delete run.optionOrder.m2;
+  const r = Q.restoreRun(run, byIdOf(items), () => 0);
+  assert.deepStrictEqual(r.optionOrder.m1, [1, 2, 3, 0]);
+  assert.deepStrictEqual(r.optionOrder.m2, [1, 2, 3, 0]);
+});
+
+test('restoreRun dedupes order keeping the first occurrence', () => {
+  const items = runItems();
+  const run = Q.newRun(items, {});
+  const r = Q.restoreRun(Object.assign({}, run, { order: ['m2', 'm1', 'm2', 'd1', 'm1'] }), byIdOf(items));
+  assert.deepStrictEqual(r.order, ['m2', 'm1', 'd1']);
+});
+
+test('restoreRun drops invalid answers and recomputes correctness', () => {
+  const items = runItems();
+  const run = Q.newRun(items, {});
+  run.answers = {
+    m1: { kind: 'mc', pick: 7, correct: true },            // out of range
+    m2: { kind: 'mc', pick: 0, correct: false },           // valid; correct is recomputed
+    d1: { kind: 'diagram', picks: ['helix', 'sheet'], revealed: false }, // marks missing -> recomputed
+  };
+  let r = Q.restoreRun(run, byIdOf(items));
+  assert.ok(!('m1' in r.answers));
+  assert.deepStrictEqual(r.answers.m2, { kind: 'mc', pick: 0, correct: true });
+  assert.deepStrictEqual(r.answers.d1, { kind: 'diagram', picks: ['helix', 'sheet'], marks: [true, true], correct: true, revealed: false });
+
+  run.answers = {
+    m1: { kind: 'mc', pick: 1.5 },
+    m2: { kind: 'diagram', picks: [], revealed: false },    // wrong kind for item
+    d1: { kind: 'diagram', picks: ['helix'], revealed: false }, // wrong picks length
+  };
+  r = Q.restoreRun(run, byIdOf(items));
+  assert.deepStrictEqual(r.answers, {});
+
+  run.answers = {
+    d1: { kind: 'diagram', picks: ['helix', 'sheet'], revealed: true },
+  };
+  r = Q.restoreRun(run, byIdOf(items));
+  assert.strictEqual(r.answers.d1.correct, false);
+  assert.deepStrictEqual(r.answers.d1.marks, [true, true]);
+  run.answers = { d1: { kind: 'diagram', picks: ['helix', 3], revealed: false } };
+  assert.deepStrictEqual(Q.restoreRun(run, byIdOf(items)).answers, {});
+  run.answers = { d1: { kind: 'diagram', picks: ['helix', 'x'], revealed: 'no' } };
+  assert.deepStrictEqual(Q.restoreRun(run, byIdOf(items)).answers, {});
+});
+
+test('answerMC ignores picks that are not integers 0-3', () => {
+  const items = runItems();
+  const run = Q.newRun(items, {});
+  for (const bad of [-1, 4, 1.5, '2', null, undefined, NaN]) assert.strictEqual(Q.answerMC(run, items[0], bad), run);
 });
