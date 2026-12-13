@@ -1,0 +1,317 @@
+=== p10
+Organelles of a Eukaryotic Cell	28.6	6.2	42.9	5.2
+mitochondrion	80.1	12.6	10.5	2.6
+Nucleus	11.5	18.0	5.8	2.4
+Mitochondria or chloroplasts	11.5	20.9	20.2	2.8
+Lysosomes/vacuoles	11.0	24.2	15.1	2.6
+Endoplasmic reticulum (ER)	11.5	27.3	19.6	2.6
+Golgi	11.6	30.4	3.9	2.8
+Peroxisomes	11.6	33.5	9.2	2.6
+Endosomes	11.6	36.6	8.3	2.3
+Not an organelle but an	8.0	42.3	16.1	2.8
+important cellular structure:	7.7	45.6	19.8	2.6
+Plasma membrane	11.5	49.7	13.1	2.6
+Transport vesicles	11.3	52.8	13.1	2.8
+Cytoskeleton	11.3	56.1	9.5	2.9
+- Cytoplasm (or cytosol)	9.0	59.0	18.5	2.8
+lysosome +	58.4	18.3	9.3	4.9
+peroxisome	82.8	21.1	8.6	2.6
+nuclear.	58.0	37.3	5.8	2.5
+envelope	58.0	39.9	7.1	3.5
+Golgi	84.4	35.6	3.9	2.8
+apparatus	84.3	38.9	7.4	2.9
+vesicle	57.8	55.2	5.2	2.6
+(A)	58.3	62.1	2.2	1.8
+endoplasmic	81.5	55.6	9.3	2.9
+reticulum	81.5	58.7	7.0	2.7
+10	90.3	92.5	1.6	2.1
+=== p36
+ATP production in mitochondria	25.4	5.9	44.6	5.9
+inner mitochondrial membrane	13.1	17.2	14.4	1.6
+outer mitochondrial membrane	29.1	17.2	14.4	1.6
+- the energy of the NADH and FADH2	54.1	18.8	34.2	3.9
+electrons is converted into a proton	56.7	22.6	32.1	3.9
+gradient	56.6	27.2	7.8	3.1
+ATP	35.5	32.0	2.2	2.1
+H*	19.3	35.1	1.6	2.3
+H*	22.4	35.1	1.5	2.3
+H*	25.1	35.1	1.6	2.3
+OUT,	42.4	31.2	2.6	2.3
+IN	42.9	37.4	1.0	1.5
+ADP +	35.7	38.4	3.1	1.6
+ATP synthase + P)	28.3	40.7	9.6	3.7
+ADP	45.1	38.4	2.2	1.8
++P,	44.9	41.0	2.3	2.3
+- the energy of the proton gradient is	54.1	34.5	34.4	4.1
+converted into ATP	56.7	38.6	17.3	3.6
+IN	11.2	47.9	1.0	1.5
+O2	9.3	49.2	1.5	2.1
+2 H,O	17.7	47.4	3.2	2.3
+→ O2	15.6	49.5	2.6	1.9
+• NAD+	28.1	48.5	3.8	1.8
+NADH	25.1	51.2	2.9	1.7
+citric	25.6	58.0	2.3	1.5
+acid	25.7	59.5	1.9	1.5
+cycle	25.6	61.3	2.2	1.5
+CO2 -	31.8	59.8	3.2	2.1
+OUT, co,	42.3	58.5	5.1	3.4
+acetyl CoA	24.4	68.3	4.5	1.6
+pyruvate	21.7	73.7	3.9	1.6
+fatty acids	27.6	73.4	4.5	1.9
+pyruvate	21.6	85.5	3.9	1.7
+fatty acids	27.6	85.2	4.5	1.9
+FOOD-DERIVED MOLECULES FROM CYTOSOL	16.4	89.2	20.3	1.8
+Figure 14-12 Essential Cell Biology, 4th ed. (© Garland Science 2014)	9.2	92.3	20.1	1.8
+36	90.1	92.5	1.7	2.1
+=== p38
+The other way of energy production: Photosynthesis	15.6	6.9	73.3	5.2
+Light microscopy of a plant cell	14.2	17.0	22.5	3.7
+chloroplasts	21.9	21.4	7.4	2.3
+schematic of a chloroplast	38.5	17.5	18.6	2.6
+chlorophyll-containing	43.2	21.4	13.7	2.6
+thylakoid membrane	43.2	24.0	12.5	2.6
+EM of a chloroplast	65.7	17.5	13.7	2.6
+thylakoids	74.7	29.3	8.2	4.5
+grana	61.9	34.8	3.3	1.8
+stroma	51.9	54.8	4.2	1.8
+- vacuole	34.0	64.4	5.4	1.8
+- cell wall	34.2	70.8	5.4	1.9
+(A)	15.1	80.7	1.9	2.1
+10 um	28.1	82.2	3.8	2.3
+Fiqure 14-28 Essential Cell Biology, 4th ed. (© Garland Science 2014)	15.3	86.6	23.7	1.8
+(B)	41.0	80.4	2.0	2.3
+inner	42.9	80.2	3.9	1.8
+outer	50.4	80.1	3.5	2.2
+(C)	57.0	80.7	1.7	2.1
+membrane membrane	43.6	82.5	13.5	2.1
+thylakoids are stacked into structures called grana	41.1	86.3	35.3	2.9
+0.5 um	76.3	82.2	4.1	2.6
+38	90.1	92.5	1.7	2.3
+=== p48
+How to transport molecules and ions across membranes	10.8	8.0	78.6	4.9
+solute	36.2	15.4	6.0	2.9
+ion	72.5	15.5	3.6	2.8
+cell	56.4	28.1	3.3	2.8
+membrane	53.1	31.9	10.0	3.1
+solute-binding site	13.8	45.1	17.4	3.6
+(A) TRANSPORTER	20.9	51.8	17.7	3.4
+Figure 12-3 Essential Cell Biology, 4th ed. (© Garland Science 2014)	10.8	58.5	26.2	2.1
+Transporters contain a central binding site for the	8.7	63.7	39.5	2.9
+molecule/solute. The binding site changes accessibility	8.9	67.0	43.9	3.1
+from one side of the membrane to the other.	8.7	70.1	35.2	3.6
+Transporters are used for molecules/nutrients.	8.9	78.6	37.2	3.1
+(B) CHANNEL	69.0	51.8	13.2	3.6
+Channels are selective pores.	62.6	63.4	23.5	3.1
+Channels allow ions to pass membranes.	62.6	68.3	32.8	3.1
+Electrochemical gradient determines	62.5	73.2	29.4	3.1
+direction of flow	62.5	76.3	13.3	3.7
+48	90.1	92.0	1.9	2.8
+=== p52
+Three Types of Filaments	29.6	8.1	40.4	7.4
+- Actin filaments (AF) or Microfilaments:	42.2	28.1	40.1	5.7
+twisted two-strand structure, 8-9 nm diameter	43.8	32.9	45.2	3.4
+- Microtubules (MT): hollow tubes,	42.4	41.2	34.2	4.2
+24 nm diameter	43.8	45.9	15.6	3.1
+- Intermediate filaments(IF): rope-like	42.3	54.6	37.1	4.2
+structure, ~10 nm diameter	43.7	59.0	27.0	4.1
+AF	19.8	89.9	3.1	3.4
+F	26.6	90.2	1.3	3.1
+MT	33.6	89.9	3.5	3.4
+=== p57
+Structure of Myosin Motors	31.1	4.9	37.8	5.2
+Force-generating ATPases that walk along actin cables	19.2	11.8	50.0	4.5
+Example: Myosin V	19.6	17.0	17.9	4.5
+C	31.4	36.3	3.9	7.5
+Head	30.4	45.2	5.4	3.7
+Domain	29.9	49.0	7.0	3.6
+)000000000000C	41.9	31.4	17.9	7.5
+Neck	40.4	45.4	4.5	3.1
+Domain	39.2	48.9	7.0	3.6
+Tail	54.1	45.1	3.5	3.1
+Domain	52.3	49.4	6.8	2.9
+ATPase	24.8	62.5	6.7	3.8
+binds to actin	22.8	66.2	11.0	3.4
+binds to substrate	49.1	63.1	14.7	2.8
+(e.g. vesicle)	51.2	66.7	10.5	3.2
+responsible for waking along actin fibers	25.4	79.2	32.9	4.5
+long neck → long step (myosin V: 36nm)	25.4	82.9	33.3	3.7
+short neck → short step (myosin II: 5-10 nm)	25.4	86.6	35.6	3.4
+one step = one ATPase cycle	25.7	90.5	22.8	3.1
+57	90.1	92.5	1.6	2.1
+=== p63
+The structure of DNA	24.6	5.2	29.6	5.2
+5' end	52.9	13.7	2.0	1.5
+bases	51.9	20.6	1.9	1.3
+3' end	44.8	24.2	2.0	1.5
+adenine	20.3	28.1	2.9	1.3
+- sugar-	18.2	32.2	2.8	1.3
+onosonare	18.6	34.0	3.5	0.5
+backbone	18.8	35.1	3.3	1.0
+thymine	29.7	28.1	2.9	1.3
+-H||!!!!!IO	26.9	35.3	2.8	0.8
+-HIHIIN	26.6	40.2	3.1	1.3
+ШH—N	26.9	45.9	2.8	1.3
+guanine	20.6	48.5	2.9	1.5
+hydrogen	24.7	49.7	3.3	1.3
+bond	24.7	50.8	2.0	1.3
+(A)	15.8	53.9	1.2	1.3
+Figure 5-6 Essential Cell Biology, 4th ed. (©Garland Science 2014)	15.8	56.2	15.4	1.3
+sugar	57.4	37.1	1.9	1.3
+phosphodiester	57.4	43.8	5.1	1.3
+bond	57.4	45.1	1.9	1.3
+major	80.2	38.9	4.5	3.1
+groove	80.2	42.5	5.2	2.3
+cytosine	30.8	48.5	2.9	1.5
+5'	35.3	49.2	0.9	1.3
+5' end	40.6	48.2	2.2	1.5
+hydrogen bond	45.3	47.7	5.1	1.5
+(B)	40.1	53.9	1.2	1.3
+OH	53.2	44.3	1.3	1.3
+3' end	53.6	49.7	2.0	1.6
+minor	80.2	57.0	4.5	2.3
+groove	80.2	60.3	5.2	2.6
+the bases form hydrogen bonds, pairing A to T and G to C	9.2	62.3	40.0	2.9
+this base pairing requires opposite orientations of the two DNA strands	9.2	65.5	49.4	2.8
+the orientation of a DNA strand is defined as 5' to 3'	9.2	68.3	35.9	2.6
+(e.g. 5' ATGGCGTTACGT 3')	9.2	71.6	19.2	2.9
+often only one of the DNA strands is represented (5' to 3')	9.3	74.5	39.7	3.1
+the 2 strands pair up to form a double-helix	8.1	77.8	31.1	2.9
+What is the advantage of two strands instead of one?	15.0	87.4	36.9	2.9
+2 nm	70.5	91.7	3.5	2.3
+Figure 5-7 Essential Cell Biology, 4th ed. (© Garland Science 2014)	64.1	95.6	21.4	1.8
+=== p68
+Steps of pre-mRNA processing	27.9	5.9	43.8	6.7
+Poly(A) Termination	57.5	14.0	17.1	3.7
+site	59.3	17.5	3.2	3.1
+sites	67.3	18.0	4.1	2.6
+Exon Intron	30.7	20.1	9.9	2.9
+DNA →I	23.8	23.7	12.1	5.2
+Cap	32.0	33.5	3.1	3.1
+Primary RNA	19.0	35.3	10.0	2.9
+5'%	29.1	36.1	3.3	2.8
+transcript	21.5	38.3	7.6	3.0
+Transcription, 5' capping	48.3	31.4	18.8	3.1
+----- З'	65.8	36.3	6.1	2.3
+Endonuclease L12 Cleavage at Poly(A) site	34.0	39.8	32.3	5.9
+5'e	29.8	45.4	3.6	2.6
+Poly(A) polymerase (PAP)	26.3	48.5	17.7	2.9
++ATP	40.3	51.5	3.8	2.6
+Polyadenylation	48.3	49.5	12.4	3.1
+5'e	29.8	54.4	4.2	2.6
+A 100-250 3	61.6	53.6	7.8	4.4
+mRNA 5'°	31.7	63.7	8.6	2.6
+RNA splicing	48.4	58.6	9.8	3.3
+A	50.9	63.7	1.3	2.6
+100-250 31	52.0	63.1	6.7	4.1
+Pre-mRNA processing	74.6	37.4	1.7	29.6
+Poly (A) tail: 100-250 Adenines added to the 3' end of the mRNA by a process called	21.9	72.6	57.7	3.1
+"polyadenylation"	21.9	75.8	12.8	3.1
+pre-mRNA that is not properly modified is unstable and rapidly degraded	21.9	82.2	50.3	2.9
+68	90.1	92.0	2.0	2.8
+=== p75
+Translation, step by step	32.3	6.7	35.5	5.7
+STEP 1	15.8	26.4	6.2	3.4
+growing polypeptide chain	22.4	21.4	23.4	3.6
+newly bound	36.8	28.1	11.3	3.7
+2	24.4	33.0	1.9	2.8
+charged	38.8	31.6	7.4	3.8
+4	35.2	36.1	1.2	2.3
+tRNA	40.1	35.3	4.8	3.1
+STEP 2	52.8	24.5	6.4	3.4
+2	62.5	28.1	1.2	2.3
+-	65.0	28.1	2.3	2.6
+3	68.3	29.6	0.9	1.8
+H2N-	52.9	34.5	4.7	4.1
+H¿N-	14.7	37.1	4.1	3.1
+E site	20.6	65.7	4.9	3.1
+Figure 7-34 (part 1 of 5) Essential Cell Biology, 4th ed. (®Garland Science 2014)|	14.5	70.3	15.6	1.3
+Psite A site	28.1	66.0	12.4	2.8
+Figure 7-34 (part 2 of5) Essential Cell Biology, 4th ed. (O Garland Science 2014)	52.3	66.2	13.5	1.3
+How to remember:	11.0	78.6	14.8	2.8
+A-site; A=first in alphabet, first binding site of aminoacyl-tRNA	33.4	78.6	49.7	3.4
+P-site; tRNA linked to the Polypeptide	33.6	82.2	29.9	3.1
+E-site; Exit site for the tRNA	33.6	85.8	22.4	3.1
+75	90.3	92.5	1.6	2.3
+=== p88
+-	18.8	18.0	1.2	1.3
+The Golgi apparatus	35.9	4.4	28.3	5.2
+the Golgi functions mainly in protein sorting	20.1	11.3	31.7	2.9
+proteins that are suppose to remain in the ER are sent back to the ER	19.9	14.2	49.1	2.9
+other proteins are sent to the cell surface or the endosomal system	20.8	17.0	47.1	3.7
+E	44.5	23.5	1.0	2.8
+Golgi	30.7	26.3	4.9	3.9
+trans	40.0	30.4	3.8	2.1
+cis	29.4	34.8	2.2	2.1
+Nucleus	14.2	56.1	7.3	3.6
+cis	50.7	30.4	1.5	2.1
+Golgi	50.7	32.5	3.1	2.3
+network	50.9	34.8	4.2	1.6
+cis	50.9	38.9	1.3	1.5
+cisterna	50.9	40.7	4.1	1.9
+medial	50.9	43.8	3.5	1.5
+cisterna	50.9	45.9	4.1	1.6
+trans	50.9	48.5	2.6	1.5
+cisterna	50.9	50.2	4.1	1.6
+trans	50.9	54.6	2.6	1.6
+Golgi	50.7	56.4	3.1	2.3
+network	50.9	58.7	4.4	1.9
+Figure 15-26a Essential Cell Biology, 4th ed. (© Garland Science 2014)	50.7	64.2	13.1	1.3
+Endoplasmic	33.7	62.8	11.8	4.0
+Reticulum	33.7	67.7	9.0	3.2
+- the cis side of the Golgi receives vesicles from the ER	50.0	72.4	39.7	2.6
+the trans side of the Golgi forms transport vesicles that	51.9	76.8	39.0	3.1
+traffic to endosomes or the cell surface	52.5	81.7	27.2	2.1
+88	90.3	92.5	1.6	2.1
+=== p112
+4n	16.3	30.7	2.6	3.1
+interphase	14.2	35.0	5.5	2.1
+The M Phase	39.7	7.5	18.0	4.4
+Based on microscopy studies the M phase has been divided into:	21.5	16.0	51.9	3.1
+Prophase, Prometaphase, Metaphase, Anaphase, Telophase	22.4	19.3	47.4	3.4
+mitosis	44.8	24.5	3.8	1.8
+metaphase-to-anaphase transition	40.8	29.4	17.2	2.1
+prophase	26.4	35.0	5.1	2.4
+prometaphase	33.3	34.9	7.6	2.8
+metaphase	42.3	35.0	5.8	1.9
+anaphase	51.0	35.0	5.1	2.0
+telophase	60.5	34.5	5.8	2.6
+cytokinesis	71.7	24.4	5.5	1.9
+2n	79.2	67.0	2.8	3.1
+DNA replication	35.0	69.6	8.0	1.8
+1n: haploid (human: 23 chromosomes)	33.1	79.1	30.8	3.1
+2n: diploid	33.1	82.7	8.6	3.2
+4n: tetraploid	33.1	86.1	10.6	3.1
+2n	83.6	33.5	2.6	3.4
+M PHASE	47.7	55.2	5.4	2.1
+INTERPHASE	46.7	63.4	7.0	2.1
+4n	17.4	67.8	2.6	3.4
+112	89.5	92.5	2.3	2.1
+=== p158
+(A)	18.5	5.2	1.7	2.6
+lipid modification	40.4	4.1	10.6	2.6
+EXTRACELLULAR SPACE	28.5	7.5	9.7	1.6
+Activation and	63.1	4.9	20.2	4.4
+signaling of GPCRs	59.4	11.1	27.5	5.2
+CYTOSOL	30.5	15.7	4.1	1.8
+inactive receptor protein	19.6	18.8	10.2	1.5
+signal molecule (	22.5	28.3	7.7	1.6
+inactive G protein	38.1	28.6	7.4	1.6
+activated receptor	34.4	32.2	7.7	1.8
+the G protein is a trimer formed by the alpha, beta and	54.2	25.2	44.2	3.7
+gamma subunits	54.8	28.7	13.6	3.3
+(B)	18.5	33.2	1.5	1.8
+the alpha subunit acts like a small GTPase	53.7	35.5	35.0	3.7
+the activated GPCR binds to the G protein complex and	54.2	43.0	45.0	3.7
+causes the exchange of G alpha-GDP to G alpha-GTP	54.9	46.4	42.3	3.4
+and the dissociation of G alpha from beta-gamma	54.9	50.3	39.4	3.1
+GDP dissociation	38.4	57.2	7.1	1.6
+- the activated GPCR acts as a GEF!	52.3	57.2	30.2	2.9
+UbIC	21.1	67.5	6.4	9.3
+GTP	32.7	81.2	2.3	1.8
+activated	25.4	83.0	4.1	1.6
+asubunit	25.3	84.7	4.4	1.6
+activated	45.5	85.3	4.1	1.6
+By subunit	45.2	87.1	4.7	1.8
+EFFECTOR ACTIVATION	34.2	91.7	9.4	1.6
+Fiqure 16-19 Essential Cell Biology, 4th ed. (© Garland Science 2014)	18.6	95.4	23.7	1.8
+158	89.5	92.5	2.3	2.3
