@@ -12,7 +12,8 @@
   const $progressLabel = document.getElementById('progress-label');
   const NO_SERVER = "Progress can't be saved — start the quiz with start.sh (or start.command / start.bat).";
   const saveError = status => `Progress couldn't be saved (server error ${status}). Your answers are still here — try Save & exit again.`;
-  const readError = status => `Your saved progress couldn't be read (server error ${status}). Saving is paused so it isn't overwritten.`;
+  const readError = detail => `Your saved progress couldn't be read (${detail}). Saving is paused so it isn't overwritten.`;
+  const SAVE_FAIL = "Couldn't save — your answers are still here. Try Save & exit again, or keep going.";
   const STALE = 'Newer progress was saved in another window. Reload to continue.';
 
   let settings = { topics: TOPICS.slice(), kinds: ['mc', 'diagram'], shuffle: true };
@@ -41,22 +42,25 @@
     $banner.hidden = !text;
   }
 
+  // Resolves true only when the server answered 200 for this snapshot.
   async function putOnce(snap) {
-    if (!canSave) return;
+    if (!canSave) return false;
     try {
       const res = await fetch('/api/progress', { method: 'PUT', headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(Q.makeSave(rev, snap.run, snap.missed)) });
-      if (res.status === 200) { rev = (await res.json()).rev; banner(''); }
+      if (res.status === 200) { rev = (await res.json()).rev; banner(''); return true; }
       else if (res.status === 409) { canSave = false; blockInput(); banner(STALE, true); }
       else banner(saveError(res.status));
     } catch (e) { banner(NO_SERVER); }
+    return false;
   }
   // After a 409 nothing more can be saved, so stop all quiz input; only the banner's Reload works.
   function blockInput() { keyHandler = null; blocked = true; app.inert = true; app.classList.add('blocked'); }
   // Serialized and coalesced: at most one PUT in flight, and a newer persist() replaces the waiting
   // snapshot instead of stacking. The body is snapshotted here from `saved` (the run to keep on
   // disk, not the live screen state) and `missed`; only `rev` is read when the PUT runs. The
-  // returned promise resolves once this snapshot, or a newer one that includes it, was written.
+  // returned promise resolves (true if written, false if not) once this snapshot, or a newer one
+  // that includes it, was attempted.
   function persist() {
     pendingSnap = { run: saved, missed: missed.slice() };
     const done = new Promise(res => waiters.push(res));
@@ -68,8 +72,8 @@
     while (pendingSnap) {
       const snap = pendingSnap, ws = waiters;
       pendingSnap = null; waiters = [];
-      await putOnce(snap);
-      ws.forEach(r => r());
+      const ok = await putOnce(snap);
+      ws.forEach(r => r(ok));
     }
     pumping = false;
   }
@@ -77,8 +81,10 @@
   async function load() {
     try {
       const res = await fetch('/api/progress', { cache: 'no-store' });
-      if (!res.ok) { canSave = false; banner(readError(res.status)); home(); return; }
-      const s = Q.parseSave(await res.json());
+      if (!res.ok) { canSave = false; banner(readError('server error ' + res.status)); home(); return; }
+      let body;
+      try { body = await res.json(); } catch (e) { canSave = false; banner(readError('unexpected response from the server')); home(); return; }
+      const s = Q.parseSave(body);
       rev = s.rev; missed = s.missed; saved = Q.restoreRun(s.run, BY_ID);
     } catch (e) { canSave = false; banner(NO_SERVER); }
     home();
@@ -157,7 +163,18 @@
     const f = Q.finishRun(run, missed, BY_ID);
     setRun(f.run); missed = f.missed; persist(); results();
   }
-  function exit() { persist().then(() => home()); }
+  // Only go home once the save really succeeded. After a 409 input is blocked and the banner says
+  // why; after any other failure stay on the question so the answers are not lost.
+  function exit() {
+    document.querySelectorAll('.save-fail').forEach(n => n.remove());
+    persist().then(ok => {
+      if (ok) home();
+      else if (!blocked) {
+        const actions = [...app.querySelectorAll('.actions')].pop(); // the card's own row, not a diagram's
+        if (actions) actions.before(el('p', { class: 'warn save-fail', role: 'alert' }, SAVE_FAIL));
+      }
+    });
+  }
   function lock(newRun) { setRun(newRun); persist(); show(); }
 
   function navigator() {

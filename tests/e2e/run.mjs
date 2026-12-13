@@ -1,7 +1,8 @@
 // Dev-only end-to-end check: real server.py + headless Chrome over CDP.
 // Run: node tests/e2e/run.mjs   (needs Google Chrome and python3; not part of `node --test`)
 import { spawn } from 'node:child_process';
-import { mkdtempSync, rmSync, mkdirSync, chmodSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, rmSync, mkdirSync, chmodSync, writeFileSync, readFileSync } from 'node:fs';
+import http from 'node:http';
 import { tmpdir } from 'node:os';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -377,6 +378,13 @@ try {
   const errText = await e.text('#banner');
   check('write failure shows the server-error banner', !!errBanner && errText.includes("Progress couldn't be saved (server error 500). Your answers are still here — try Save & exit again.") && !errText.includes('start.sh'), errText);
   check('answers stay in memory after a 500', await e.ev(`document.querySelectorAll('#nav .sq.correct').length === 1`));
+  // Save & exit while the save fails: stay on the question, say so, never go home as if saved.
+  await realClick(e, '.actions button:nth-of-type(2)');
+  const exitMsg = await e.until(`!!document.querySelector('.save-fail')`);
+  await sleep(300);
+  const exitText = await e.text('.save-fail');
+  check('failed Save & exit stays on the question with an inline message', !!exitMsg && exitText === "Couldn't save — your answers are still here. Try Save & exit again, or keep going." && await e.ev(`!!document.querySelector('.qtext') && !document.querySelector('.topics')`), exitText);
+  check('failed Save & exit keeps the error banner showing', await e.ev(`!document.getElementById('banner').hidden`));
   chmodSync(roDir, 0o700);
   await e.clickBtn('Save & exit');
   check('retrying Save & exit after the fault clears the banner', !!await e.until(`document.getElementById('banner').hidden`));
@@ -390,7 +398,7 @@ try {
   await g.until(`document.querySelectorAll('#nav .sq').length === 6`);
   const gm = () => g.ev(`window.__msgs`);
   const putsBeforeNav = g.puts;
-  await g.ev(`(()=>{const sq=document.querySelectorAll('#nav .sq'); for (let k=0;k<3;k++) for (let i=0;i<6;i++) document.querySelectorAll('#nav .sq')[i].click();})()`);
+  await g.ev(`(()=>{for (let k=0;k<3;k++) for (let i=0;i<6;i++) document.querySelectorAll('#nav .sq')[i].click();})()`);
   await g.until(`document.getElementById('progress-label').textContent.startsWith('6 ')`);
   await waitFor(async () => (await (await fetch(url + 'api/progress')).json()).run?.index === 5);
   await sleep(300);
@@ -415,27 +423,88 @@ try {
   await g.clickBtn('Next', false);
   check('Next on the last question with nothing unanswered ends the run without a confirm', (await gm()).length === 0 && !!await g.until(`!!document.querySelector('.score')`), await gm());
 
+  // ---- 7h. Save & exit while a PUT is in flight waits for the coalesced snapshot (C1) ----
+  const port4 = await freePort();
+  const save4 = join(tmp, 'slow.json');
+  const server4 = spawn('python3', ['server.py', String(port4)], {
+    cwd: ROOT, stdio: 'ignore', env: { ...process.env, CELLBIO_SAVE_PATH: save4 } });
+  procs.push(server4);
+  const url4 = `http://127.0.0.1:${port4}/`;
+  if (!await waitFor(async () => (await fetch(url4 + 'api/progress')).ok, 8000)) throw new Error('server4 did not start');
+  const disk4 = async () => (await (await fetch(url4 + 'api/progress')).json()).run?.index;
+  const h = await openPage(b2);
+  await h.goto(url4);
+  await pickTranslation(h);
+  await h.clickBtn('Start');
+  await h.until(`document.querySelectorAll('#nav .sq').length === 6`);
+  await waitFor(async () => (await disk4()) === 0);
+  await h.send('Network.emulateNetworkConditions', { offline: false, latency: 700, downloadThroughput: -1, uploadThroughput: -1 });
+  const putsH = h.puts;
+  await realClick(h, '#nav .sq', 2);               // PUT #1 (index 2) goes in flight, delayed
+  await waitFor(() => h.puts > putsH, 3000);
+  await realClick(h, '#nav .sq', 3);               // newer snapshot (index 3) waits behind it
+  await realClick(h, '.actions button:nth-of-type(2)'); // Save & exit
+  const diskAtClick = await disk4();
+  const homeShown = await h.until(`!!document.querySelector('.topics')`, 8000);
+  const diskAtHome = await disk4();
+  check('Save & exit waits for the in-flight and coalesced saves (disk has the latest index when home shows)', !!homeShown && diskAtClick !== 3 && diskAtHome === 3, { diskAtClick, diskAtHome, homeShown });
+  await h.send('Network.emulateNetworkConditions', { offline: false, latency: 0, downloadThroughput: -1, uploadThroughput: -1 });
+
   // ---- 7g. unreadable save file: distinct read-error banner, saving paused (A2 of fix round) ----
+  let f = null;
   const badSave = join(tmp, 'unreadable.json');
   writeFileSync(badSave, '{"rev": 4}'); chmodSync(badSave, 0);
-  const port3 = await freePort();
-  const server3 = spawn('python3', ['server.py', String(port3)], {
-    cwd: ROOT, stdio: 'ignore', env: { ...process.env, CELLBIO_SAVE_PATH: badSave } });
-  procs.push(server3);
-  const url3 = `http://127.0.0.1:${port3}/`;
-  if (!await waitFor(async () => (await fetch(url3)).ok, 8000)) throw new Error('server3 did not start');
-  const f = await openPage(b2);
-  await f.goto(url3);
-  const rb = await f.until(`(()=>{const b=document.getElementById('banner');return b&&!b.hidden&&b.textContent.includes('server error 500')})()`);
-  const rbt = await f.text('#banner');
-  check('unreadable save shows the read-error banner, not the start.sh one', !!rb && rbt.includes("Your saved progress couldn't be read") && rbt.includes('Saving is paused') && !rbt.includes('start.sh'), rbt);
-  await pickTranslation(f);
-  await f.clickBtn('Start');
-  await f.until(`document.querySelectorAll('#nav .sq').length === 6`);
-  await answerMC(f, true);
-  await sleep(400);
-  check('no PUT is sent while saving is paused', f.puts === 0, f.puts);
-  chmodSync(badSave, 0o600);
+  try {
+    const rootUser = !!(process.getuid && process.getuid() === 0);
+    const readable = (() => { try { readFileSync(badSave); return true; } catch { return false; } })();
+    if (rootUser || readable) console.log(`SKIP unreadable save file check (${rootUser ? 'running as root' : 'file still readable after chmod 0'})`);
+    else {
+    const port3 = await freePort();
+    const server3 = spawn('python3', ['server.py', String(port3)], {
+      cwd: ROOT, stdio: 'ignore', env: { ...process.env, CELLBIO_SAVE_PATH: badSave } });
+    procs.push(server3);
+    const url3 = `http://127.0.0.1:${port3}/`;
+    if (!await waitFor(async () => (await fetch(url3)).ok, 8000)) throw new Error('server3 did not start');
+    f = await openPage(b2);
+    await f.goto(url3);
+    const rb = await f.until(`(()=>{const b=document.getElementById('banner');return b&&!b.hidden&&b.textContent.includes('server error 500')})()`);
+    const rbt = await f.text('#banner');
+    check('unreadable save shows the read-error banner, not the start.sh one', !!rb && rbt.includes("Your saved progress couldn't be read") && rbt.includes('Saving is paused') && !rbt.includes('start.sh'), rbt);
+    await pickTranslation(f);
+    await f.clickBtn('Start');
+    await f.until(`document.querySelectorAll('#nav .sq').length === 6`);
+    await answerMC(f, true);
+    await sleep(400);
+    check('no PUT is sent while saving is paused', f.puts === 0, f.puts);
+    }
+  } finally { chmodSync(badSave, 0o600); }
+
+  // ---- 7i. 200 with a body that isn't JSON: read-error banner, not the start.sh one (C6) ----
+  const MIME = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.png': 'image/png', '.svg': 'image/svg+xml', '.jpg': 'image/jpeg' };
+  const stub = http.createServer((req, res) => {
+    const path = decodeURIComponent(req.url.split('?')[0]);
+    if (path === '/api/progress') { res.writeHead(req.method === 'GET' ? 200 : 500, { 'Content-Type': 'application/json' }); res.end(req.method === 'GET' ? '{bad' : '{}'); return; }
+    try {
+      const file = join(ROOT, path === '/' ? 'index.html' : path);
+      if (!file.startsWith(ROOT)) throw new Error('outside');
+      const ext = file.slice(file.lastIndexOf('.'));
+      res.writeHead(200, { 'Content-Type': MIME[ext] || 'application/octet-stream' }); res.end(readFileSync(file));
+    } catch { res.writeHead(404); res.end(); }
+  });
+  await new Promise(r => stub.listen(0, '127.0.0.1', r));
+  const jsonPage = await openPage(b2);
+  try {
+    await jsonPage.goto(`http://127.0.0.1:${stub.address().port}/`);
+    const jb = await jsonPage.until(`(()=>{const b=document.getElementById('banner');return b&&!b.hidden&&b.textContent.length>0})()`);
+    const jbt = await jsonPage.text('#banner');
+    check('invalid-JSON 200 shows the read-error banner, not the start.sh one', !!jb && jbt.includes("Your saved progress couldn't be read") && jbt.includes('Saving is paused') && !jbt.includes('start.sh'), jbt);
+    await pickTranslation(jsonPage);
+    await jsonPage.clickBtn('Start');
+    await jsonPage.until(`document.querySelectorAll('#nav .sq').length === 6`);
+    await answerMC(jsonPage, true);
+    await sleep(400);
+    check('no PUT is sent after an unparsable load', jsonPage.puts === 0, jsonPage.puts);
+  } finally { stub.close(); }
 
   // ---- 8. kill the server -> can't-save banner ----
   server.kill('SIGKILL'); await sleep(400);
@@ -455,7 +524,7 @@ try {
   const only = (list, re) => list.filter(m => !(m.includes('/api/progress') && re.test(m)));
   const bad = [...a.errors, ...c.errors, ...d.errors, ...d2.errors, ...g.errors, ...kb.errors]
     .concat(only(p.errors, /status of 409/), only(bPage.errors, /net::ERR_CONNECTION_REFUSED/),
-      only(e.errors, /status of 500/), only(f.errors, /status of 500/));
+      only(e.errors, /status of 500/), (f ? only(f.errors, /status of 500/) : []));
   check('no unexpected console errors', bad.length === 0, bad);
 } catch (e) {
   failures++;
