@@ -33,7 +33,7 @@ window.QUIZ_MC = [
     ['Peroxisomes are on the slide\'s list of eukaryotic organelles.', 'The Golgi is one of the listed organelles of a eukaryotic cell.', 'Endosomes are on the slide\'s list of eukaryotic organelles.', null]],
   ['m06', 'Cell Components', 11, 'Mitochondria and chloroplasts are thought to originate from…',
     ['Ancient endosymbionts', 'Budding of the ER', 'Fragments of the nucleus', 'Golgi vesicles'], 0,
-    'Mitochondria and chloroplasts are thought to descend from ancient endosymbionts, free-living cells taken up by an ancestral cell. This is why these organelles are treated separately from those of the secretory pathway.',
+    'Mitochondria and chloroplasts are thought to descend from ancient endosymbionts, free-living cells taken up by an ancestral cell. Both are listed among the organelles of the eukaryotic cell.',
     [null, 'Mitochondria and chloroplasts are not made by ER budding; they derive from engulfed ancient cells.', 'The nucleus does not give rise to them; they are thought to descend from separate, once free-living cells.', 'Golgi vesicles carry cargo between compartments and do not become mitochondria or chloroplasts.']],
   ['m07', 'Cell Components', 15, 'NADH and NADPH are activated carriers of…',
     ['Phosphate groups', 'High-energy electrons (as hydride, H⁻ = 2e⁻ + proton)', 'Acetyl groups', 'Amino acids'], 1,
