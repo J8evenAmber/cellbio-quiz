@@ -338,7 +338,7 @@ window.QUIZ_MC = [
   ['m75', 'Regulation', 149, 'A DNA sequence recognized by a transcription repressor is a(n)…',
     ['Enhancer', 'Silencer', 'TATA box', 'Promoter'], 1,
     'An enhancer is a DNA sequence recognized by a transcription activator, whereas a silencer is recognized by a repressor, which decreases transcription of a gene. A repressor binding a silencer therefore switches expression down.',
-    ['An enhancer is recognized by an activator, which increases transcription.', null, 'The TATA box recruits general transcription factors and RNA polymerase II and is not a repressor site.', 'A promoter lies upstream of the start site, contains enhancer and silencer sequences and binds RNA polymerase.']],
+    ['An enhancer is recognized by an activator, which increases transcription.', null, 'The TATA box recruits general transcription factors and RNA polymerase II and is not a repressor site.', 'A promoter is the whole upstream region; the specific sequence a repressor recognizes is the silencer within it.']],
   ['m76', 'Regulation', 151, 'DNA methylation suppresses gene expression by…',
     ['Cutting the DNA', 'Attracting transcription repressors', 'Removing histones', 'Blocking translation'], 1,
     'Methyltransferases methylate cytosine in DNA, which attracts transcription repressors and so suppresses gene expression. The methylation pattern is maintained after cell division in the daughter cells.',
