@@ -164,12 +164,16 @@
     setRun(f.run); missed = f.missed; persist(); results();
   }
   // Only go home once the save really succeeded. After a 409 input is blocked and the banner says
-  // why; after any other failure stay on the question so the answers are not lost.
+  // why; after any other failed save stay on the question so the answers are not lost. If saving was
+  // already paused at load (read error / no server), a retry can never succeed and the persistent
+  // banner says nothing is saved, so leave as before.
   function exit() {
+    if (!canSave && !blocked) { home(); return; }
     document.querySelectorAll('.save-fail').forEach(n => n.remove());
+    const idx = run.index;
     persist().then(ok => {
       if (ok) home();
-      else if (!blocked) {
+      else if (!blocked && run && run.index === idx && app.querySelector('#nav')) { // still on the same question
         const actions = [...app.querySelectorAll('.actions')].pop(); // the card's own row, not a diagram's
         if (actions) actions.before(el('p', { class: 'warn save-fail', role: 'alert' }, SAVE_FAIL));
       }

@@ -64,13 +64,14 @@ async function openPage(b) {
   const ws = new WebSocket(tab.webSocketDebuggerUrl);
   await new Promise(r => { ws.onopen = r; });
   let id = 0; const pending = {};
-  const page = { errors: [], puts: 0 };
+  const page = { errors: [], puts: 0, listeners: [] };
   ws.onmessage = m => {
     const d = JSON.parse(m.data);
     if (d.id && pending[d.id]) { pending[d.id](d); delete pending[d.id]; }
     if (d.method === 'Runtime.exceptionThrown') page.errors.push(d.params.exceptionDetails.exception?.description || d.params.exceptionDetails.text);
     if (d.method === 'Runtime.consoleAPICalled' && d.params.type === 'error') page.errors.push(d.params.args.map(a => a.value ?? a.description).join(' '));
     if (d.method === 'Log.entryAdded' && d.params.entry.level === 'error') page.errors.push(d.params.entry.text + ' ' + (d.params.entry.url || ''));
+    page.listeners.forEach(f => f(d));
     if (d.method === 'Network.requestWillBeSent' && d.params.request.method === 'PUT') page.puts++;
   };
   const send = (method, params = {}) => new Promise(r => { const i = ++id; pending[i] = r; ws.send(JSON.stringify({ id: i, method, params })); });
@@ -439,16 +440,31 @@ try {
   await h.until(`document.querySelectorAll('#nav .sq').length === 6`);
   await waitFor(async () => (await disk4()) === 0);
   await h.send('Network.emulateNetworkConditions', { offline: false, latency: 700, downloadThroughput: -1, uploadThroughput: -1 });
-  const putsH = h.puts;
-  await realClick(h, '#nav .sq', 2);               // PUT #1 (index 2) goes in flight, delayed
-  await waitFor(() => h.puts > putsH, 3000);
+  // Hold the PUT requests themselves (not just their responses) so we control exactly when each lands.
+  const held = [];
+  h.listeners.push(d => {
+    if (d.method !== 'Fetch.requestPaused') return;
+    if (d.params.request.method === 'PUT') held.push(d.params.requestId);
+    else h.send('Fetch.continueRequest', { requestId: d.params.requestId });
+  });
+  await h.send('Fetch.enable', { patterns: [{ urlPattern: '*api/progress*', requestStage: 'Request' }] });
+  await realClick(h, '#nav .sq', 2);               // PUT #1 (index 2) is held in flight
+  await waitFor(() => held.length >= 1, 3000);
   await realClick(h, '#nav .sq', 3);               // newer snapshot (index 3) waits behind it
   await realClick(h, '.actions button:nth-of-type(2)'); // Save & exit
-  const diskAtClick = await disk4();
-  const homeShown = await h.until(`!!document.querySelector('.topics')`, 8000);
+  await sleep(500);
+  const homeEarly1 = await h.ev(`!!document.querySelector('.topics')`);
+  held.length && await h.send('Fetch.continueRequest', { requestId: held[0] }); // release PUT #1
+  const second = await waitFor(() => held.length >= 2, 3000); // the coalesced PUT #2 is now held
+  await sleep(500);
+  const homeEarly2 = await h.ev(`!!document.querySelector('.topics')`);
+  const diskMid = await disk4();
+  if (held[1]) await h.send('Fetch.continueRequest', { requestId: held[1] }); // release PUT #2
+  const homeShown = await h.until(`!!document.querySelector('.topics')`, 5000);
   const diskAtHome = await disk4();
-  check('Save & exit waits for the in-flight and coalesced saves (disk has the latest index when home shows)', !!homeShown && diskAtClick !== 3 && diskAtHome === 3, { diskAtClick, diskAtHome, homeShown });
-  await h.send('Network.emulateNetworkConditions', { offline: false, latency: 0, downloadThroughput: -1, uploadThroughput: -1 });
+  await h.send('Fetch.disable');
+  check('Save & exit waits for the in-flight and the coalesced saves, then shows home with the latest index on disk',
+    !homeEarly1 && !!second && !homeEarly2 && diskMid === 2 && !!homeShown && diskAtHome === 3, { homeEarly1, second: !!second, homeEarly2, diskMid, homeShown, diskAtHome });
 
   // ---- 7g. unreadable save file: distinct read-error banner, saving paused (A2 of fix round) ----
   let f = null;
@@ -459,23 +475,25 @@ try {
     const readable = (() => { try { readFileSync(badSave); return true; } catch { return false; } })();
     if (rootUser || readable) console.log(`SKIP unreadable save file check (${rootUser ? 'running as root' : 'file still readable after chmod 0'})`);
     else {
-    const port3 = await freePort();
-    const server3 = spawn('python3', ['server.py', String(port3)], {
-      cwd: ROOT, stdio: 'ignore', env: { ...process.env, CELLBIO_SAVE_PATH: badSave } });
-    procs.push(server3);
-    const url3 = `http://127.0.0.1:${port3}/`;
-    if (!await waitFor(async () => (await fetch(url3)).ok, 8000)) throw new Error('server3 did not start');
-    f = await openPage(b2);
-    await f.goto(url3);
-    const rb = await f.until(`(()=>{const b=document.getElementById('banner');return b&&!b.hidden&&b.textContent.includes('server error 500')})()`);
-    const rbt = await f.text('#banner');
-    check('unreadable save shows the read-error banner, not the start.sh one', !!rb && rbt.includes("Your saved progress couldn't be read") && rbt.includes('Saving is paused') && !rbt.includes('start.sh'), rbt);
-    await pickTranslation(f);
-    await f.clickBtn('Start');
-    await f.until(`document.querySelectorAll('#nav .sq').length === 6`);
-    await answerMC(f, true);
-    await sleep(400);
-    check('no PUT is sent while saving is paused', f.puts === 0, f.puts);
+      const port3 = await freePort();
+      const server3 = spawn('python3', ['server.py', String(port3)], {
+        cwd: ROOT, stdio: 'ignore', env: { ...process.env, CELLBIO_SAVE_PATH: badSave } });
+      procs.push(server3);
+      const url3 = `http://127.0.0.1:${port3}/`;
+      if (!await waitFor(async () => (await fetch(url3)).ok, 8000)) throw new Error('server3 did not start');
+      f = await openPage(b2);
+      await f.goto(url3);
+      const rb = await f.until(`(()=>{const b=document.getElementById('banner');return b&&!b.hidden&&b.textContent.includes('server error 500')})()`);
+      const rbt = await f.text('#banner');
+      check('unreadable save shows the read-error banner, not the start.sh one', !!rb && rbt.includes("Your saved progress couldn't be read") && rbt.includes('Saving is paused') && !rbt.includes('start.sh'), rbt);
+      await pickTranslation(f);
+      await f.clickBtn('Start');
+      await f.until(`document.querySelectorAll('#nav .sq').length === 6`);
+      await answerMC(f, true);
+      await sleep(400);
+      check('no PUT is sent while saving is paused', f.puts === 0, f.puts);
+      await realClick(f, '.actions button:nth-of-type(2)');
+      check('Save & exit while saving is paused goes home (no dead-end message)', !!await f.until(`!!document.querySelector('.topics')`, 3000));
     }
   } finally { chmodSync(badSave, 0o600); }
 
@@ -504,6 +522,8 @@ try {
     await answerMC(jsonPage, true);
     await sleep(400);
     check('no PUT is sent after an unparsable load', jsonPage.puts === 0, jsonPage.puts);
+    await realClick(jsonPage, '.actions button:nth-of-type(2)');
+    check('Save & exit after an unparsable load goes home (no dead-end message)', !!await jsonPage.until(`!!document.querySelector('.topics')`, 3000));
   } finally { stub.close(); }
 
   // ---- 8. kill the server -> can't-save banner ----
