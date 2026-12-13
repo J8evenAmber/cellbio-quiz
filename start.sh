@@ -14,13 +14,11 @@ open_browser() {
 
 echo "Cell Bio quiz: $URL  (press Ctrl+C to stop)"
 if command -v python3 >/dev/null 2>&1; then
-  open_browser & exec python3 -m http.server "$PORT" --bind 127.0.0.1
+  open_browser & exec python3 server.py "$PORT"
 elif command -v python >/dev/null 2>&1; then
-  open_browser & exec python -m http.server "$PORT" --bind 127.0.0.1
-elif command -v npx >/dev/null 2>&1; then
-  open_browser & exec npx --yes http-server -p "$PORT" -a 127.0.0.1 -c-1 .
+  open_browser & exec python server.py "$PORT"
 else
-  echo "Need Python 3 or Node.js to run a local server."
+  echo "Need Python 3 to run the local server."
   echo "Install Python from https://www.python.org/downloads/ and run this again."
   exit 1
 fi
