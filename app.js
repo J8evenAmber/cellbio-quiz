@@ -16,7 +16,7 @@
   let settings = { topics: TOPICS.slice(), kinds: ['mc', 'diagram'], shuffle: true };
   let rev = 0, missed = [], saved = null; // saved: the run as loaded from disk (null if none usable)
   let run = null;                         // the live run while on the quiz or results screen
-  let canSave = true, queue = Promise.resolve();
+  let canSave = true, blocked = false, queue = Promise.resolve();
   const drafts = {};                      // unlocked diagram picks, in memory only
   const labelOrder = {};                  // shuffled dropdown labels per diagram, in memory only
   let zoom = false, slideLabels = false, keyHandler = null;
@@ -38,18 +38,25 @@
     $banner.hidden = !text;
   }
 
-  async function putOnce() {
+  async function putOnce(snap) {
     if (!canSave) return;
     try {
       const res = await fetch('/api/progress', { method: 'PUT', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(Q.makeSave(rev, run, missed)) });
+        body: JSON.stringify(Q.makeSave(rev, snap.run, snap.missed)) });
       if (res.status === 200) { rev = (await res.json()).rev; banner(''); }
-      else if (res.status === 409) { canSave = false; banner(STALE, true); }
+      else if (res.status === 409) { canSave = false; blockInput(); banner(STALE, true); }
       else banner(NO_SERVER);
     } catch (e) { banner(NO_SERVER); }
   }
-  // Serialized: at most one PUT in flight; each reads the latest run/missed when it starts.
-  function persist() { queue = queue.then(putOnce); return queue; }
+  // After a 409 nothing more can be saved, so stop all quiz input; only the banner's Reload works.
+  function blockInput() { keyHandler = null; blocked = true; app.inert = true; app.classList.add('blocked'); }
+  // Serialized: at most one PUT in flight. The body is snapshotted here from `saved` (the run to
+  // keep on disk, not the live screen state) and `missed`; only `rev` is read when the PUT runs.
+  function persist() {
+    const snap = { run: saved, missed: missed.slice() };
+    queue = queue.then(() => putOnce(snap));
+    return queue;
+  }
 
   async function load() {
     try {
@@ -109,21 +116,21 @@
     const items = Q.filterItems(QUIZ, opts);
     if (!items.length) { warn.textContent = 'No questions match. Pick at least one topic and one question type.'; return; }
     if (saved && !saved.finished && !confirm('Replace your unfinished run?')) return;
-    run = Q.newRun(items, { topics: opts.topics.slice(), kinds: opts.kinds.slice(), shuffle: settings.shuffle });
-    saved = null;
+    setRun(Q.newRun(items, { topics: opts.topics.slice(), kinds: opts.kinds.slice(), shuffle: settings.shuffle }));
     show();
   }
 
   // ---------- Quiz ----------
   const curItem = () => BY_ID[run.order[run.index]];
-  const go = i => { run = Q.goTo(run, i); show(); };
+  const setRun = r => { run = saved = r; };
+  const go = i => { setRun(Q.goTo(run, i)); show(); };
   function next() { if (run.index >= run.order.length - 1) end(); else go(run.index + 1); }
   function end() {
     const f = Q.finishRun(run, missed, BY_ID);
-    run = f.run; missed = f.missed; persist(); results();
+    setRun(f.run); missed = f.missed; persist(); results();
   }
-  function exit() { saved = run; persist().then(() => home()); }
-  function lock(newRun) { run = newRun; persist(); show(); }
+  function exit() { persist().then(() => home()); }
+  function lock(newRun) { setRun(newRun); persist(); show(); }
 
   function navigator() {
     return el('div', { id: 'nav', class: 'nav', role: 'navigation', 'aria-label': 'Questions' }, run.order.map((id, i) =>
@@ -247,6 +254,6 @@
         el('ul', { class: 'missed' }, wrong.map(id => el('li', {}, title(id), el('span', { class: 'muted' }, ` (slide ${BY_ID[id].slide})`))))) : null);
   }
 
-  document.addEventListener('keydown', e => { if (keyHandler) keyHandler(e); });
+  document.addEventListener('keydown', e => { if (keyHandler && !blocked) keyHandler(e); });
   load();
 })();

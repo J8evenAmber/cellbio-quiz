@@ -74,6 +74,7 @@ async function openPage(b) {
   };
   const send = (method, params = {}) => new Promise(r => { const i = ++id; pending[i] = r; ws.send(JSON.stringify({ id: i, method, params })); });
   for (const d of ['Runtime', 'Log', 'Page', 'Network']) await send(d + '.enable');
+  page.send = send;
   page.ev = async expr => {
     const r = (await send('Runtime.evaluate', { expression: expr, returnByValue: true, awaitPromise: true })).result;
     if (r.exceptionDetails) throw new Error(r.exceptionDetails.exception?.description || r.exceptionDetails.text);
@@ -168,6 +169,37 @@ try {
   const locked = await p.ev(`[...document.querySelectorAll('.blank select')].every(s=>s.disabled)`);
   check('diagram selects lock after Check', locked);
 
+  // ---- 6b. End, Back to topics, Clear missed keeps the saved run ----
+  await p.ev(`window.__c = 0; window.confirm = () => { window.__c++; return true; }`);
+  await p.clickBtn('End & see results');
+  await p.until(`!!document.querySelector('.score')`);
+  await p.clickBtn('Back to topics');
+  const hb = () => p.ev(`({last:[...document.querySelectorAll('button')].some(b=>b.textContent==='View last results'), resume:[...document.querySelectorAll('button')].some(b=>b.textContent.startsWith('Resume'))})`);
+  const h1 = await hb();
+  check('End then Back shows View last results and no Resume', h1.last && !h1.resume, h1);
+  await p.clickBtn('Retry missed', false);
+  await p.until(`document.querySelectorAll('#nav .sq').length === 2`);
+  check('Retry after a finished run does not confirm', await p.ev(`window.__c`) === 0);
+  await p.clickBtn('Save & exit');
+  await p.until(`[...document.querySelectorAll('button')].some(b=>b.textContent.startsWith('Resume'))`);
+  await p.clickBtn('Clear missed list');
+  const cleared = await waitFor(async () => { const j = await (await fetch(url + 'api/progress')).json(); return j.missed.length === 0 && j.run && j.run.order.length === 2 && !j.run.finished; });
+  check('Clear missed list keeps the saved run on disk', !!cleared);
+  const b3 = await launchBrowser();
+  const p3 = await openPage(b3);
+  await p3.goto(url);
+  await p3.until(`!!document.querySelector('.topics')`);
+  check('fresh browser after Clear still shows Resume', (await homeResume(p3)).startsWith('Resume'), await homeResume(p3));
+  p3.close(); b3.proc.kill('SIGKILL');
+  await p.ev(`(()=>{[...document.querySelectorAll('button.link')].find(b=>b.textContent==='None').click()})()`);
+  await p.ev(`(()=>{[...document.querySelectorAll('.topics label')].find(l=>l.textContent.startsWith('Translation')).querySelector('input').click();
+    [...document.querySelectorAll('.opts label')].find(l=>l.textContent.startsWith('Shuffle')).querySelector('input').click();})()`);
+  await p.clickBtn('Start');
+  await p.until(`document.querySelectorAll('#nav .sq').length === 6`);
+  check('Start over an unfinished run confirms', await p.ev(`window.__c`) === 1);
+  await answerMC(p, true);
+  await waitFor(async () => (await (await fetch(url + 'api/progress')).json()).run?.order.length === 6);
+
   // ---- 7. stale tab -> 409 banner ----
   const bPage = await openPage(b2);
   await bPage.goto(url);
@@ -185,6 +217,15 @@ try {
   const banner = await p.until(`(()=>{const b=document.getElementById('banner');return b&&!b.hidden&&b.textContent.includes('Newer progress was saved in another window. Reload to continue.')})()`);
   check('stale tab shows the 409 banner', !!banner, await p.text('#banner'));
   check('banner has a Reload button', await p.ev(`!![...document.querySelectorAll('#banner button')].find(b=>b.textContent==='Reload')`));
+  const before = await p.ev(`document.querySelectorAll('#nav .sq.correct, #nav .sq.wrong').length`);
+  const pt = await p.ev(`(()=>{const r=document.querySelector('.choice').getBoundingClientRect();return {x:r.x+r.width/2,y:r.y+r.height/2}})()`);
+  await p.send('Input.dispatchMouseEvent', { type: 'mousePressed', x: pt.x, y: pt.y, button: 'left', clickCount: 1 });
+  await p.send('Input.dispatchMouseEvent', { type: 'mouseReleased', x: pt.x, y: pt.y, button: 'left', clickCount: 1 });
+  await p.send('Input.dispatchKeyEvent', { type: 'keyDown', key: '1', text: '1' });
+  await p.send('Input.dispatchKeyEvent', { type: 'keyUp', key: '1' });
+  await sleep(300);
+  const after = await p.ev(`document.querySelectorAll('#nav .sq.correct, #nav .sq.wrong').length`);
+  check('quiz input is blocked after the 409 (mouse and keyboard)', before === after && await p.ev(`document.getElementById('app').inert`), [before, after]);
   const putsBefore = p.puts;
   await navSquare(p, 3); await p.until(`document.querySelector('.choice:not(:disabled)')`);
   await answerMC(p, true); await sleep(500);

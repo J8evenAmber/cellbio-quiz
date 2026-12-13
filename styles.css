@@ -93,3 +93,4 @@ kbd { font: 12px ui-monospace, monospace; border: 1px solid var(--line); border-
 .blank .why { grid-column: 2; font-size: 13px; line-height: 1.4; }
 .blank .why.bad { color: var(--bad); }
 .blank select:disabled { color: var(--ink); opacity: 1; }
+#app.blocked { opacity: .5; pointer-events: none; }
