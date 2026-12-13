@@ -4,7 +4,11 @@ A practice quiz for a cell biology final: 83 multiple-choice questions and 13 di
 
 ## Get it and run it
 
-> **This repository is private.** Ask the owner to invite you (GitHub → repo **Settings → Collaborators**), accept the invite, and sign in. Then use any option below. With the GitHub CLI, `gh repo clone J8evenAmber/cellbio-quiz` handles sign-in for you. For curl on a private repo, add a token: `curl -L -H "Authorization: token $(gh auth token)" ...`
+> **This repository is private.** Ask the owner to invite you (GitHub → repo **Settings → Collaborators**), accept the invite, and sign in. Then use any option below. With the GitHub CLI, `gh repo clone J8evenAmber/cellbio-quiz` handles sign-in for you. For curl on a private repo, use the API with a token (the folder it creates is named `J8evenAmber-cellbio-quiz-<commit>`):
+> ```bash
+> curl -L -H "Authorization: token $(gh auth token)" https://api.github.com/repos/J8evenAmber/cellbio-quiz/tarball/main | tar xz
+> cd J8evenAmber-cellbio-quiz-* && ./start.sh
+> ```
 
 **Option A: with git**
 ```bash
