@@ -439,14 +439,14 @@ try {
   await h.clickBtn('Start');
   await h.until(`document.querySelectorAll('#nav .sq').length === 6`);
   await waitFor(async () => (await disk4()) === 0);
-  await h.send('Network.emulateNetworkConditions', { offline: false, latency: 700, downloadThroughput: -1, uploadThroughput: -1 });
   // Hold the PUT requests themselves (not just their responses) so we control exactly when each lands.
   const held = [];
-  h.listeners.push(d => {
+  const onPaused = d => {
     if (d.method !== 'Fetch.requestPaused') return;
     if (d.params.request.method === 'PUT') held.push(d.params.requestId);
     else h.send('Fetch.continueRequest', { requestId: d.params.requestId });
-  });
+  };
+  h.listeners.push(onPaused);
   await h.send('Fetch.enable', { patterns: [{ urlPattern: '*api/progress*', requestStage: 'Request' }] });
   await realClick(h, '#nav .sq', 2);               // PUT #1 (index 2) is held in flight
   await waitFor(() => held.length >= 1, 3000);
@@ -463,6 +463,7 @@ try {
   const homeShown = await h.until(`!!document.querySelector('.topics')`, 5000);
   const diskAtHome = await disk4();
   await h.send('Fetch.disable');
+  h.listeners.splice(h.listeners.indexOf(onPaused), 1);
   check('Save & exit waits for the in-flight and the coalesced saves, then shows home with the latest index on disk',
     !homeEarly1 && !!second && !homeEarly2 && diskMid === 2 && !!homeShown && diskAtHome === 3, { homeEarly1, second: !!second, homeEarly2, diskMid, homeShown, diskAtHome });
 
