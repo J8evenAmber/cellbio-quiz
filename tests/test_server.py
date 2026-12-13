@@ -1,3 +1,4 @@
+import http.client
 import json
 import os
 import sys
@@ -88,6 +89,106 @@ class ServerTests(unittest.TestCase):
             f.write("{bad")
         self.assertEqual(self.get(), (200, {"rev": 0}))
         self.assertEqual(self.put({"rev": 0, "y": 2}), (200, {"rev": 1}))
+
+    def test_write_failure_500_and_old_file_unchanged(self):
+        self.put({"rev": 0, "x": 1})
+        before = self.read_file()
+        folder = os.path.dirname(self.save_path)
+        os.chmod(folder, 0o500)
+        try:
+            if os.access(folder, os.W_OK):
+                self.skipTest("cannot make directory read-only (running as root?)")
+            status, data = self.request("PUT", "/api/progress", {"rev": 1, "x": 2})
+        finally:
+            os.chmod(folder, 0o700)
+        self.assertEqual(status, 500)
+        self.assertIn("error", json.loads(data))
+        self.assertEqual(self.read_file(), before)
+
+    def test_deeply_nested_json_400(self):
+        body = "[" * 100000 + "]" * 100000
+        status, _ = self.request("PUT", "/api/progress", body)
+        self.assertEqual(status, 400)
+        self.assertFalse(os.path.exists(self.save_path))
+
+    def test_nan_infinity_400(self):
+        for lit in ("NaN", "Infinity", "-Infinity"):
+            status, _ = self.request("PUT", "/api/progress", '{"rev": 0, "x": %s}' % lit)
+            self.assertEqual(status, 400, lit)
+        self.assertFalse(os.path.exists(self.save_path))
+
+    def test_unreadable_file_get_500_and_put_500(self):
+        self.put({"rev": 0, "x": 1})
+        before = self.read_file()
+        os.chmod(self.save_path, 0)
+        try:
+            if os.access(self.save_path, os.R_OK):
+                self.skipTest("cannot make file unreadable (running as root?)")
+            status, data = self.request("GET", "/api/progress")
+            self.assertEqual(status, 500)
+            self.assertIn("error", json.loads(data))
+            status, data = self.request("PUT", "/api/progress", {"rev": 0, "x": 2})
+            self.assertEqual(status, 500)
+        finally:
+            os.chmod(self.save_path, 0o600)
+        self.assertEqual(self.read_file(), before)
+
+    def test_malformed_request_line_does_not_crash_handler(self):
+        import contextlib
+        import io
+        err = io.StringIO()
+        with contextlib.redirect_stderr(err):
+            c = http.client.HTTPConnection("127.0.0.1", self.port)
+            c.connect()
+            c.sock.sendall(b"A B C D\r\n\r\n")
+            c.sock.settimeout(5)
+            data = c.sock.recv(4096)
+            c.close()
+            self.assertEqual(self.get(), (200, {"rev": 0}))
+        self.assertIn(b"400", data)
+        self.assertNotIn("AttributeError", err.getvalue())
+
+    def test_array_body_400(self):
+        status, _ = self.request("PUT", "/api/progress", [1, 2])
+        self.assertEqual(status, 400)
+        self.assertFalse(os.path.exists(self.save_path))
+
+    def test_bool_rev_400(self):
+        status, _ = self.request("PUT", "/api/progress", {"rev": True})
+        self.assertEqual(status, 400)
+        self.assertFalse(os.path.exists(self.save_path))
+
+    def test_put_non_api_path_not_written(self):
+        status, _ = self.request("PUT", "/other", {"rev": 0})
+        self.assertEqual(status, 404)
+        self.assertFalse(os.path.exists(self.save_path))
+
+    def test_missing_content_length_400(self):
+        c = http.client.HTTPConnection("127.0.0.1", self.port)
+        c.putrequest("PUT", "/api/progress")
+        c.endheaders()
+        r = c.getresponse()
+        self.assertIn(r.status, (400, 411))
+        c.close()
+        self.assertFalse(os.path.exists(self.save_path))
+
+    def test_cache_control_no_store(self):
+        for path in ("/api/progress", "/app.js", "/styles.css", "/index.html"):
+            req = urllib.request.Request(self.url(path))
+            with urllib.request.urlopen(req) as r:
+                self.assertEqual(r.headers.get("Cache-Control"), "no-store", path)
+
+    def test_concurrent_puts_one_winner(self):
+        results = []
+        def go():
+            results.append(self.request("PUT", "/api/progress", {"rev": 0})[0])
+        threads = [threading.Thread(target=go) for _ in range(10)]
+        for t in threads:
+            t.start()
+        for t in threads:
+            t.join()
+        self.assertEqual(sorted(results), [200] + [409] * 9)
+        self.assertEqual(self.get(), (200, {"rev": 1}))
 
     def test_static_index_served(self):
         status, body = self.request("GET", "/index.html")

@@ -18,15 +18,24 @@ _lock = threading.Lock()
 
 
 def read_save(save_path):
-    """Return the stored save object, or {"rev": 0} if missing/unreadable."""
+    """Return the stored save object, or {"rev": 0} if missing or not valid JSON.
+
+    Raises OSError if the file exists but cannot be read (callers answer 500).
+    """
     try:
         with open(save_path, "r", encoding="utf-8") as f:
             data = json.load(f)
-    except (OSError, ValueError):
+    except FileNotFoundError:
+        return {"rev": 0}
+    except (ValueError, RecursionError):
         return {"rev": 0}
     if not isinstance(data, dict) or not _is_int(data.get("rev")):
         return {"rev": 0}
     return data
+
+
+def _reject_constant(name):
+    raise ValueError("invalid JSON constant: %s" % name)
 
 
 def _is_int(v):
@@ -59,8 +68,8 @@ class Handler(http.server.SimpleHTTPRequestHandler):
         sys.stderr.write("%s - %s\n" % (self.address_string(), fmt % args))
 
     def end_headers(self):
-        path = self.path.split("?", 1)[0]
-        if path.endswith((".js", ".html")) or path in ("/", API_PATH):
+        path = getattr(self, "path", "").split("?", 1)[0]
+        if path.endswith((".js", ".css", ".html")) or path in ("/", API_PATH):
             self.send_header("Cache-Control", "no-store")
         super().end_headers()
 
@@ -74,8 +83,12 @@ class Handler(http.server.SimpleHTTPRequestHandler):
 
     def do_GET(self):
         if self.path.split("?", 1)[0] == API_PATH:
-            with _lock:
-                data = read_save(self.save_path)
+            try:
+                with _lock:
+                    data = read_save(self.save_path)
+            except OSError:
+                self._json(500, {"error": "could not read the save file"})
+                return
             self._json(200, data)
         else:
             super().do_GET()
@@ -101,20 +114,24 @@ class Handler(http.server.SimpleHTTPRequestHandler):
             return
         raw = self.rfile.read(length)
         try:
-            body = json.loads(raw.decode("utf-8"))
-        except ValueError:
+            body = json.loads(raw.decode("utf-8"), parse_constant=_reject_constant)
+        except (ValueError, RecursionError):
             self._json(400, {"error": "invalid JSON"})
             return
         if not isinstance(body, dict) or not _is_int(body.get("rev")):
             self._json(400, {"error": "body must be an object with an integer rev"})
             return
-        with _lock:
-            stored = read_save(self.save_path)["rev"]
-            if body["rev"] != stored:
-                self._json(409, {"rev": stored})
-                return
-            body["rev"] = stored + 1
-            write_atomic(self.save_path, body)
+        try:
+            with _lock:
+                stored = read_save(self.save_path)["rev"]
+                if body["rev"] != stored:
+                    self._json(409, {"rev": stored})
+                    return
+                body["rev"] = stored + 1
+                write_atomic(self.save_path, body)
+        except OSError:
+            self._json(500, {"error": "could not write the save file"})
+            return
         self._json(200, {"rev": body["rev"]})
 
 
