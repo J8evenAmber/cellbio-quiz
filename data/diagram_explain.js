@@ -11,9 +11,9 @@ window.QUIZ_DIAGRAM_EXPLAIN = {
   },
   'd-mito': {
     'inner mitochondrial membrane': 'Folded inner membrane that holds the electron transport chain and ATP synthase and maintains the proton gradient.',
-    'outer mitochondrial membrane': 'Smooth outer boundary of the mitochondrion, enclosing the intermembrane space; it is not where the proton gradient is used to make ATP.',
+    'outer mitochondrial membrane': 'Outer boundary of the mitochondrion, permeable to small molecules and enclosing the intermembrane space; it is not where the proton gradient is used to make ATP.',
     'ATP synthase': 'Enzyme complex in the inner membrane that uses the energy of the proton gradient to make ATP.',
-    'NADH': 'Electron carrier made by the citric acid cycle. It donates electrons whose energy is converted into a proton gradient.',
+    'NADH': 'Electron carrier made by glycolysis and the citric acid cycle. It donates electrons whose energy is converted into a proton gradient.',
     'citric acid cycle': 'Pathway in the mitochondrial matrix that oxidizes acetyl CoA and produces the NADH and FADH2 that feed the electron transport chain.',
     'acetyl CoA': 'Two-carbon molecule derived from food breakdown (such as glycolysis) that enters the citric acid cycle.'
   },
@@ -27,8 +27,8 @@ window.QUIZ_DIAGRAM_EXPLAIN = {
     'cell wall': 'Rigid layer outside the plasma membrane of plant cells that gives shape and mechanical support.'
   },
   'd-transport': {
-    'solute': 'Molecule, such as a nutrient, that a transporter binds in its central binding site and carries across the membrane.',
-    'ion': 'Charged particle that passes through a channel; its direction of flow is set by the electrochemical gradient.',
+    'solute': 'Molecule or nutrient carried by a transporter, which binds it at the solute-binding site; unlike an ion, it does not flow freely through a pore.',
+    'ion': 'Small charged particle that passes through a channel pore, flowing down its electrochemical gradient rather than being bound by a transporter.',
     'cell membrane': 'Lipid bilayer that separates inside from outside and is crossed by transporters and channels.',
     'solute-binding site': 'Central site in a transporter that binds the solute and changes accessibility from one side of the membrane to the other.',
     'TRANSPORTER': 'Membrane protein with a central binding site that switches between sides of the membrane; used for molecules and nutrients.',
@@ -70,7 +70,7 @@ window.QUIZ_DIAGRAM_EXPLAIN = {
     'growing polypeptide chain': 'Protein under construction, still linked to the tRNA in the P site and extended one amino acid at a time.',
     'newly bound charged tRNA': 'Aminoacyl-tRNA carrying the next amino acid, which has just arrived at the A site by matching its anticodon to the codon.',
     'E site': 'Exit site, where the empty tRNA leaves the ribosome after giving up its amino acid.',
-    'P site': 'Site holding the tRNA that is linked to the growing Polypeptide chain.',
+    'P site': 'Site holding the tRNA that is linked to the growing polypeptide chain.',
     'A site': 'First binding site, the entry point for the incoming aminoacyl-tRNA (A for aminoacyl).'
   },
   'd-golgi': {
