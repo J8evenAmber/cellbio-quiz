@@ -53,7 +53,7 @@ window.QUIZ_MC = [
     [null, 'Nucleotide bases belong to DNA and RNA, not to phospholipids.', 'Peptide bonds link amino acids in proteins, not the components of a phospholipid.', 'Ribose is a sugar of RNA nucleotides and is not a component of phospholipids.']],
   ['m11', 'Cell Components', 20, 'Hydrophobic interactions are best described as…',
     ['Covalent bonds between carbons', 'Ionic attraction of Na⁺ and Cl⁻', 'Van der Waals forces plus the entropic effect of excluding water', 'Hydrogen bonds between water molecules'], 2,
-    'Hydrophobic interactions combine weak Van der Waals forces with the entropic effect of excluding water. Water cannot hydrogen-bond with nonpolar groups, so it squeezes them together, which raises the entropy of water and drives them to cluster.',
+    'Hydrophobic interactions combine weak Van der Waals forces with the entropic effect of excluding water. Water cannot hydrogen-bond with nonpolar groups, so nonpolar groups cluster because excluding them from water maximizes the entropy of water.',
     ['Hydrophobic interactions are weak, non-covalent forces, not covalent bonds.', 'Ionic interactions are attractions between opposite charges, and water readily dissolves salt rather than excluding it.', null, 'Hydrogen bonds between water molecules are not the Van der Waals plus water-exclusion effect that defines hydrophobic interactions.']],
 
   // Proteins
@@ -130,7 +130,7 @@ window.QUIZ_MC = [
   ['m28', 'Membranes & Transport', 46, 'Why does water push into a cell, causing turgor pressure?',
     ['The cytoplasm usually has higher osmolarity than the extracellular space', 'The cytoplasm has lower osmolarity', 'Aquaporins pump water actively', 'Membranes are freely permeable to ions'], 0,
     'The cytoplasm usually has a higher osmolarity than the extracellular space because of its high concentration of ions, molecules and proteins. As a consequence, water pushes into the cell and causes turgor pressure.',
-    [null, 'It is the reverse: higher cytoplasmic osmolarity pulls water in, so lower osmolarity would not cause turgor pressure.', 'Aquaporins are passive water channels that allow fast water exchange; they do not pump water.', 'Membranes have low permeability to charged ions, so ions cannot simply equalize across them; that would not make water enter.']],
+    [null, 'It is the reverse: higher cytoplasmic osmolarity pulls water in, so lower osmolarity would not cause turgor pressure.', 'Aquaporins are passive water channels that allow fast water exchange; they do not pump water.', 'Membranes have low permeability to charged ions, so ions cannot simply equalize across them.']],
   ['m29', 'Membranes & Transport', 47, 'Concentration gradient + membrane potential = ?',
     ['Osmolarity', 'Turgor pressure', 'Electrochemical gradient', 'Redox potential'], 2,
     'A concentration gradient combined with the membrane potential (unequal charge distribution across the membrane) forms the electrochemical gradient. This gradient determines in which direction charged solutes such as ions will move.',
@@ -372,7 +372,7 @@ window.QUIZ_MC = [
   ['m83', 'Cell Signaling', 170, 'Active Akt kinase promotes…',
     ['Apoptosis', 'Cell survival', 'DNA methylation', 'Endocytosis'], 1,
     'PI 3-kinase produces PtdIns(3,4,5)P3, which recruits Akt to the membrane. Active Akt promotes cell survival, and Bcl2 acts as an apoptosis inhibitor.',
-    ['Active Akt does the opposite of promoting apoptosis: it promotes cell survival by inhibiting apoptosis.', null, 'Akt acts in survival signaling, not DNA methylation, which is carried out by methyltransferases.', 'Akt signaling promotes survival and has no role in endocytosis.']],
+    ['Active Akt promotes cell survival by inhibiting apoptosis, so it blocks cell death rather than causing it.', null, 'Akt acts in survival signaling, not DNA methylation, which is carried out by methyltransferases.', 'Akt signaling promotes survival and has no role in endocytosis.']],
 ].map(([id, topic, slide, q, options, answer, explain, whyWrong]) => ({
   id, topic, slide, q, options, answer, explain,
   whyWrong,
