@@ -7,10 +7,10 @@ const vm = require('node:vm');
 const root = path.join(__dirname, '..');
 const ctx = { window: {} };
 vm.createContext(ctx);
-for (const f of ['data/questions.js', 'data/diagrams.js']) {
+for (const f of ['data/questions.js', 'data/diagrams.js', 'data/diagram_explain.js']) {
   vm.runInContext(fs.readFileSync(path.join(root, f), 'utf8'), ctx);
 }
-const { QUIZ_TOPICS: TOPICS, QUIZ_MC: MC, QUIZ_DIAGRAMS: DG } = ctx.window;
+const { QUIZ_TOPICS: TOPICS, QUIZ_MC: MC, QUIZ_DIAGRAMS: DG, QUIZ_DIAGRAM_EXPLAIN: DX } = ctx.window;
 
 test('topics list exists', () => {
   assert.ok(Array.isArray(TOPICS) && TOPICS.length >= 10);
@@ -63,4 +63,22 @@ test('MC explanations are complete', () => {
       assert.ok(w.trim().split(/\s+/).length <= 25, m.id + ' whyWrong[' + i + '] > 25 words');
     });
   }
+});
+
+test('every diagram label has an explanation', () => {
+  assert.ok(DX, 'QUIZ_DIAGRAM_EXPLAIN missing');
+  for (const d of DG) {
+    const ex = DX[d.id];
+    assert.ok(ex, 'no explanations for ' + d.id);
+    const labels = d.blanks.map(b => b.answer);
+    for (const l of labels) {
+      const t = ex[l];
+      assert.ok(typeof t === 'string' && t.trim(), d.id + ' missing ' + l);
+      const sentences = t.split(/(?<=[.!?])\s+/).filter(Boolean);
+      assert.ok(sentences.length >= 1 && sentences.length <= 2, d.id + '/' + l + ' sentences: ' + sentences.length);
+      assert.ok(t.trim().split(/\s+/).length <= 45, d.id + '/' + l + ' too long');
+    }
+    for (const k of Object.keys(ex)) assert.ok(labels.includes(k), d.id + ' extra key ' + k);
+  }
+  for (const k of Object.keys(DX)) assert.ok(DG.some(d => d.id === k), 'extra diagram ' + k);
 });
