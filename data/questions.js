@@ -253,7 +253,7 @@ window.QUIZ_MC = [
   // Endocytosis & Degradation
   ['m56', 'Endocytosis & Degradation', 91, 'Pinocytosis takes up fluid-filled vesicles of ~100 nm formed by…',
     ['COPII', 'Clathrin', 'Actin', 'Cohesin'], 1,
-    'In pinocytosis, clathrin assembles into a cage that deforms the membrane and forms fluid-filled vesicles about 100 nm in diameter. This is how the cell takes up fluid by pinocytosis.',
+    'In pinocytosis, clathrin assembles into a cage that deforms the membrane and forms fluid-filled vesicles about 100 nm in diameter. Clathrin is therefore the coat protein of this uptake route.',
     ['COPII coats vesicles that bud from the ER; it does not form endocytic vesicles.', null, 'Actin is a cytoskeletal filament and is not the coat that shapes the vesicle in this slide.', 'Cohesin ties sister chromatids together during mitosis and has no role in endocytosis.']],
   ['m57', 'Endocytosis & Degradation', 94, 'The lysosome is described as the "stomach of the cell" because it is…',
     ['An acidic compartment full of hydrolases', 'A neutral compartment that makes ATP', 'The site of translation', 'A double-membrane organelle'], 0,
@@ -337,7 +337,7 @@ window.QUIZ_MC = [
     ['The major groove, not the minor groove, exposes the base edges that homeodomains read.', null, 'The sugar backbone is the same in all sequences, so contacting it alone could not give sequence specificity.', 'The poly(A) tail is a feature of mRNA, whereas homeodomains bind DNA.']],
   ['m75', 'Regulation', 149, 'A DNA sequence recognized by a transcription repressor is a(n)…',
     ['Enhancer', 'Silencer', 'TATA box', 'Promoter'], 1,
-    'An enhancer is a DNA sequence recognized by a transcription activator, whereas a silencer is recognized by a repressor, which decreases transcription of a gene.',
+    'An enhancer is a DNA sequence recognized by a transcription activator, whereas a silencer is recognized by a repressor, which decreases transcription of a gene. A repressor binding a silencer therefore switches expression down.',
     ['An enhancer is recognized by an activator, which increases transcription.', null, 'The TATA box recruits general transcription factors and RNA polymerase II and is not a repressor site.', 'A promoter lies upstream of the start site, contains enhancer and silencer sequences and binds RNA polymerase.']],
   ['m76', 'Regulation', 151, 'DNA methylation suppresses gene expression by…',
     ['Cutting the DNA', 'Attracting transcription repressors', 'Removing histones', 'Blocking translation'], 1,
