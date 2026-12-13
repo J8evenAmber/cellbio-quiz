@@ -231,6 +231,41 @@ try {
   await answerMC(p, true); await sleep(500);
   check('no further PUTs after 409', p.puts === putsBefore, [putsBefore, p.puts]);
 
+  // ---- 7b. keyboard: Enter on a focused button, modifier keys ----
+  const kb = await openPage(b2);
+  await kb.goto(url);
+  await kb.ev(`window.confirm = () => true`);
+  await kb.ev(`(()=>{[...document.querySelectorAll('button.link')].find(b=>b.textContent==='None').click()})()`);
+  await kb.ev(`(()=>{[...document.querySelectorAll('.topics label')].find(l=>l.textContent.startsWith('Translation')).querySelector('input').click();
+    [...document.querySelectorAll('.opts label')].find(l=>l.textContent.startsWith('Shuffle')).querySelector('input').click();})()`);
+  await kb.clickBtn('Start');
+  await kb.until(`document.querySelectorAll('#nav .sq').length === 6`);
+  const key = async (type, k, modifiers = 0, extra = {}) => kb.send('Input.dispatchKeyEvent', { type, key: k, modifiers, ...extra });
+  const press = async (k, modifiers = 0, extra = {}) => { await key('keyDown', k, modifiers, extra); await key('keyUp', k, modifiers); await sleep(150); };
+  // modifier keys must not trigger shortcuts on an unanswered MC question
+  const unanswered = () => kb.ev(`!document.querySelector('.explain') && [...document.querySelectorAll('.choice')].every(b=>!b.disabled)`);
+  await press('1', 4, { code: 'Digit1', windowsVirtualKeyCode: 49 });
+  await press('1', 2, { code: 'Digit1', windowsVirtualKeyCode: 49 });
+  await press('2', 1, { code: 'Digit2', windowsVirtualKeyCode: 50 });
+  check('Meta/Ctrl/Alt+digit leave the question unanswered', await unanswered());
+  await press('ArrowRight', 1, { code: 'ArrowRight', windowsVirtualKeyCode: 39 });
+  await press('ArrowRight', 4, { code: 'ArrowRight', windowsVirtualKeyCode: 39 });
+  check('Alt/Cmd+Arrow do not navigate', (await kb.text('#progress-label')).startsWith('1 '), await kb.text('#progress-label'));
+  // lock the last (diagram) question, then Enter on the focused Save & exit button
+  await navSquare(kb, 6);
+  await kb.until(`document.querySelectorAll('.blank select').length > 0`);
+  await kb.ev(`(()=>{const d=window.QUIZ_DIAGRAMS.find(d=>d.topic==='Translation'); [...document.querySelectorAll('.blank select')].forEach((s,i)=>{ s.value = d.blanks[i].answer; s.dispatchEvent(new Event('change')); });})()`);
+  await kb.clickBtn('Check');
+  await kb.until(`document.body.textContent.includes('Correct') || [...document.querySelectorAll('.blank select')].every(s=>s.disabled)`);
+  await kb.ev(`[...document.querySelectorAll('button')].find(b=>b.textContent==='Save & exit').focus()`);
+  await press('Enter', 0, { code: 'Enter', windowsVirtualKeyCode: 13, text: '\r' });
+  const hbk = await kb.until(`[...document.querySelectorAll('button')].some(b=>b.textContent.startsWith('Resume'))`).catch(() => false);
+  const hk = await kb.ev(`({last:[...document.querySelectorAll('button')].some(b=>b.textContent==='View last results'), resume:[...document.querySelectorAll('button')].some(b=>b.textContent.startsWith('Resume'))})`);
+  check('Enter on focused Save & exit (locked last question) saves and shows Resume', !!hbk && hk.resume && !hk.last, hk);
+  const disk = await (await fetch(url + 'api/progress')).json();
+  check('run on disk is unfinished after keyboard Save & exit', !!disk.run && !disk.run.finished, disk.run && disk.run.finished);
+  kb.close();
+
   // ---- 8. kill the server -> can't-save banner ----
   server.kill('SIGKILL'); await sleep(400);
   await navSquare(bPage, 4); await bPage.until(`document.querySelector('.choice:not(:disabled)')`);

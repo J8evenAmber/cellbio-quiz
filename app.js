@@ -153,13 +153,14 @@
     const body = item.kind === 'mc' ? mcBody(item) : diagramBody(item);
     app.replaceChildren(el('div', { class: 'card' }, navigator(), meta, body, actions));
     keyHandler = e => {
+      if (e.ctrlKey || e.metaKey || e.altKey) return;
       const tag = e.target.tagName;
       if (tag === 'SELECT' || tag === 'INPUT') return;
       const locked = !!run.answers[item.id];
       if (item.kind === 'mc' && !locked && e.key >= '1' && e.key <= '4') pickMC(item, +e.key - 1);
       else if (e.key === 'ArrowLeft' && run.index > 0) go(run.index - 1);
       else if (e.key === 'ArrowRight' && run.index < run.order.length - 1) go(run.index + 1);
-      else if (e.key === 'Enter' && locked) { e.preventDefault(); next(); }
+      else if (e.key === 'Enter' && locked && !(e.target.closest && e.target.closest('button'))) { e.preventDefault(); next(); }
     };
   }
 
