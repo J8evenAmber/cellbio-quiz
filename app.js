@@ -12,12 +12,14 @@
   const $progressLabel = document.getElementById('progress-label');
   const NO_SERVER = "Progress can't be saved — start the quiz with start.sh (or start.command / start.bat).";
   const saveError = status => `Progress couldn't be saved (server error ${status}). Your answers are still here — try Save & exit again.`;
+  const readError = status => `Your saved progress couldn't be read (server error ${status}). Saving is paused so it isn't overwritten.`;
   const STALE = 'Newer progress was saved in another window. Reload to continue.';
 
   let settings = { topics: TOPICS.slice(), kinds: ['mc', 'diagram'], shuffle: true };
   let rev = 0, missed = [], saved = null; // saved: the run as loaded from disk (null if none usable)
   let run = null;                         // the live run while on the quiz or results screen
-  let canSave = true, blocked = false, queue = Promise.resolve();
+  let canSave = true, blocked = false;
+  let pendingSnap = null, waiters = [], pumping = false; // save queue: at most one PUT in flight, one waiting
   const drafts = {};                      // unlocked diagram picks, in memory only
   const labelOrder = {};                  // shuffled dropdown labels per diagram, in memory only
   let zoom = false, slideLabels = false, keyHandler = null;
@@ -51,18 +53,31 @@
   }
   // After a 409 nothing more can be saved, so stop all quiz input; only the banner's Reload works.
   function blockInput() { keyHandler = null; blocked = true; app.inert = true; app.classList.add('blocked'); }
-  // Serialized: at most one PUT in flight. The body is snapshotted here from `saved` (the run to
-  // keep on disk, not the live screen state) and `missed`; only `rev` is read when the PUT runs.
+  // Serialized and coalesced: at most one PUT in flight, and a newer persist() replaces the waiting
+  // snapshot instead of stacking. The body is snapshotted here from `saved` (the run to keep on
+  // disk, not the live screen state) and `missed`; only `rev` is read when the PUT runs. The
+  // returned promise resolves once this snapshot, or a newer one that includes it, was written.
   function persist() {
-    const snap = { run: saved, missed: missed.slice() };
-    queue = queue.then(() => putOnce(snap));
-    return queue;
+    pendingSnap = { run: saved, missed: missed.slice() };
+    const done = new Promise(res => waiters.push(res));
+    if (!pumping) pump();
+    return done;
+  }
+  async function pump() {
+    pumping = true;
+    while (pendingSnap) {
+      const snap = pendingSnap, ws = waiters;
+      pendingSnap = null; waiters = [];
+      await putOnce(snap);
+      ws.forEach(r => r());
+    }
+    pumping = false;
   }
 
   async function load() {
     try {
       const res = await fetch('/api/progress', { cache: 'no-store' });
-      if (!res.ok) throw new Error('HTTP ' + res.status);
+      if (!res.ok) { canSave = false; banner(readError(res.status)); home(); return; }
       const s = Q.parseSave(await res.json());
       rev = s.rev; missed = s.missed; saved = Q.restoreRun(s.run, BY_ID);
     } catch (e) { canSave = false; banner(NO_SERVER); }
@@ -132,7 +147,7 @@
   const curItem = () => BY_ID[run.order[run.index]];
   const setRun = r => { run = saved = r; };
   const go = i => { setRun(Q.goTo(run, i)); persist(); show(); };
-  function next() { if (run.index >= run.order.length - 1) end(); else go(run.index + 1); }
+  function next() { if (run.index >= run.order.length - 1) confirmEnd(); else go(run.index + 1); }
   function confirmEnd() {
     const n = Q.runStats(run, BY_ID).skippedIds.length;
     if (n && !confirm(`End this run? ${n} ${n === 1 ? 'question is' : 'questions are'} unanswered.`)) return;

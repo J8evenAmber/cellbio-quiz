@@ -135,7 +135,12 @@
   function restoreRun(run, byId, rng) {
     if (!isObj(run) || !Array.isArray(run.order) || !run.order.every(x => typeof x === 'string')) return null;
     if (typeof run.index !== 'number' || !isObj(run.answers) || !isObj(run.optionOrder)) return null;
-    const order = run.order.filter((id, i) => Object.prototype.hasOwnProperty.call(byId, id) && run.order.indexOf(id) === i);
+    const seen = new Set();
+    const order = run.order.filter(id => {
+      if (!Object.prototype.hasOwnProperty.call(byId, id) || seen.has(id)) return false;
+      seen.add(id);
+      return true;
+    });
     if (!order.length) return null;
     const answers = {};
     const optionOrder = {};

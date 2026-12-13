@@ -1,7 +1,7 @@
 // Dev-only end-to-end check: real server.py + headless Chrome over CDP.
 // Run: node tests/e2e/run.mjs   (needs Google Chrome and python3; not part of `node --test`)
 import { spawn } from 'node:child_process';
-import { mkdtempSync, rmSync, mkdirSync, chmodSync } from 'node:fs';
+import { mkdtempSync, rmSync, mkdirSync, chmodSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -381,6 +381,62 @@ try {
   await e.clickBtn('Save & exit');
   check('retrying Save & exit after the fault clears the banner', !!await e.until(`document.getElementById('banner').hidden`));
 
+  // ---- 7f. Next on the last question ends the run like End (confirm), and saves are coalesced ----
+  const g = await openPage(b2);
+  await g.goto(url);
+  await g.ev(`window.__msgs = []; window.__ans = true; window.confirm = m => { window.__msgs.push(m); return window.__ans; }`);
+  await pickTranslation(g);
+  await g.clickBtn('Start');
+  await g.until(`document.querySelectorAll('#nav .sq').length === 6`);
+  const gm = () => g.ev(`window.__msgs`);
+  const putsBeforeNav = g.puts;
+  await g.ev(`(()=>{const sq=document.querySelectorAll('#nav .sq'); for (let k=0;k<3;k++) for (let i=0;i<6;i++) document.querySelectorAll('#nav .sq')[i].click();})()`);
+  await g.until(`document.getElementById('progress-label').textContent.startsWith('6 ')`);
+  await waitFor(async () => (await (await fetch(url + 'api/progress')).json()).run?.index === 5);
+  await sleep(300);
+  check('18 rapid navigations send far fewer PUTs (coalesced) and the last position is saved', g.puts - putsBeforeNav <= 3, g.puts - putsBeforeNav);
+  await g.ev(`window.__msgs = []; window.__ans = false`);
+  await g.clickBtn('Next', false);
+  check('Next on the last question confirms with the unanswered count', (await gm()).join('|') === 'End this run? 6 questions are unanswered.', await gm());
+  const diskG = await (await fetch(url + 'api/progress')).json();
+  check('declining Next on the last question stays and does not finish the run', await g.ev(`!document.querySelector('.score') && !!document.querySelector('.qtext')`) && diskG.run && !diskG.run.finished);
+  await g.until(`document.querySelectorAll('.blank select').length > 0`);
+  await g.ev(`(()=>{const s=document.querySelector('.blank select'); s.value=s.options[1].value; s.dispatchEvent(new Event('change'));})()`);
+  await g.clickBtn('Check');
+  await g.until(`[...document.querySelectorAll('.blank select')].every(s=>s.disabled)`);
+  await g.ev(`window.__msgs = []; document.activeElement && document.activeElement.blur()`);
+  await realKey(g, 'Enter', 'Enter', 13);
+  await sleep(300);
+  check('Enter on the locked last question confirms with the unanswered count', (await gm()).join('|') === 'End this run? 5 questions are unanswered.', await gm());
+  check('declining Enter keeps the run open', await g.ev(`!document.querySelector('.score')`));
+  for (let i = 1; i <= 5; i++) { await navSquare(g, i); await g.until(`document.querySelector('.choice:not(:disabled)')`); await answerMC(g, true); await g.until(`document.querySelector('.explain')`); }
+  await navSquare(g, 6);
+  await g.ev(`window.__msgs = []; window.__ans = false`);
+  await g.clickBtn('Next', false);
+  check('Next on the last question with nothing unanswered ends the run without a confirm', (await gm()).length === 0 && !!await g.until(`!!document.querySelector('.score')`), await gm());
+
+  // ---- 7g. unreadable save file: distinct read-error banner, saving paused (A2 of fix round) ----
+  const badSave = join(tmp, 'unreadable.json');
+  writeFileSync(badSave, '{"rev": 4}'); chmodSync(badSave, 0);
+  const port3 = await freePort();
+  const server3 = spawn('python3', ['server.py', String(port3)], {
+    cwd: ROOT, stdio: 'ignore', env: { ...process.env, CELLBIO_SAVE_PATH: badSave } });
+  procs.push(server3);
+  const url3 = `http://127.0.0.1:${port3}/`;
+  if (!await waitFor(async () => (await fetch(url3)).ok, 8000)) throw new Error('server3 did not start');
+  const f = await openPage(b2);
+  await f.goto(url3);
+  const rb = await f.until(`(()=>{const b=document.getElementById('banner');return b&&!b.hidden&&b.textContent.includes('server error 500')})()`);
+  const rbt = await f.text('#banner');
+  check('unreadable save shows the read-error banner, not the start.sh one', !!rb && rbt.includes("Your saved progress couldn't be read") && rbt.includes('Saving is paused') && !rbt.includes('start.sh'), rbt);
+  await pickTranslation(f);
+  await f.clickBtn('Start');
+  await f.until(`document.querySelectorAll('#nav .sq').length === 6`);
+  await answerMC(f, true);
+  await sleep(400);
+  check('no PUT is sent while saving is paused', f.puts === 0, f.puts);
+  chmodSync(badSave, 0o600);
+
   // ---- 8. kill the server -> can't-save banner ----
   server.kill('SIGKILL'); await sleep(400);
   await navSquare(bPage, 4); await bPage.until(`document.querySelector('.choice:not(:disabled)')`);
@@ -392,12 +448,14 @@ try {
   await bPage.goto(url).catch(() => {});
 
   // ---- 9. console errors ----
-  // Only the failures this script causes on purpose: the 409 PUT and, after the server kill,
-  // refused connections, both for /api/progress; and the 500 on the read-only second server.
-  const expected409 = m => m.includes('/api/progress') && (/status of 409/.test(m) || /net::ERR_CONNECTION_REFUSED/.test(m));
-  const expected500 = m => m.includes('/api/progress') && /status of 500/.test(m);
-  const bad = [...a.errors, ...p.errors, ...bPage.errors, ...c.errors, ...d.errors, ...d2.errors].filter(m => !expected409(m))
-    .concat(e.errors.filter(m => !expected500(m)));
+  // Only the failures this script causes on purpose, each matched by URL and status:
+  //  - the 409 PUT on the stale tab (p); - refused connections on bPage, which is the only page
+  //    that talks to the server after it is killed; - the 500s from the read-only (e) and
+  //    unreadable-file (f) servers. Everything else, including the kb page, must be silent.
+  const only = (list, re) => list.filter(m => !(m.includes('/api/progress') && re.test(m)));
+  const bad = [...a.errors, ...c.errors, ...d.errors, ...d2.errors, ...g.errors, ...kb.errors]
+    .concat(only(p.errors, /status of 409/), only(bPage.errors, /net::ERR_CONNECTION_REFUSED/),
+      only(e.errors, /status of 500/), only(f.errors, /status of 500/));
   check('no unexpected console errors', bad.length === 0, bad);
 } catch (e) {
   failures++;

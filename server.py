@@ -129,7 +129,7 @@ class Handler(http.server.SimpleHTTPRequestHandler):
                     return
                 body["rev"] = stored + 1
                 write_atomic(self.save_path, body)
-        except OSError:
+        except (OSError, RecursionError):
             self._json(500, {"error": "could not write the save file"})
             return
         self._json(200, {"rev": body["rev"]})

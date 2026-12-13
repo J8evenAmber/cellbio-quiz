@@ -190,6 +190,34 @@ class ServerTests(unittest.TestCase):
         self.assertEqual(sorted(results), [200] + [409] * 9)
         self.assertEqual(self.get(), (200, {"rev": 1}))
 
+    def test_nested_just_under_limit_does_not_drop_connection(self):
+        # Parses fine, but json.dump (deeper call stack in the handler) may hit the recursion limit.
+        for depth in (700, 800, 850, 900, 940):
+            body = '{"rev": 0, "x": ' + "[" * depth + "]" * depth + "}"
+            status, _ = self.request("PUT", "/api/progress", body)
+            self.assertIn(status, (200, 400, 500), depth)
+            if status != 200:
+                folder = os.path.dirname(self.save_path)
+                leftovers = os.listdir(folder) if os.path.isdir(folder) else []
+                self.assertEqual([f for f in leftovers if f.endswith(".tmp")], [], depth)
+            else:
+                os.unlink(self.save_path)
+
+    def test_dump_recursion_error_500_and_tmp_cleaned(self):
+        orig = server.json.dump
+        def boom(*a, **k):
+            raise RecursionError("maximum recursion depth exceeded")
+        server.json.dump = boom
+        try:
+            status, data = self.request("PUT", "/api/progress", {"rev": 0})
+        finally:
+            server.json.dump = orig
+        self.assertEqual(status, 500)
+        self.assertIn("error", json.loads(data))
+        folder = os.path.dirname(self.save_path)
+        self.assertEqual(os.listdir(folder), [])
+        self.assertFalse(os.path.exists(self.save_path))
+
     def test_static_index_served(self):
         status, body = self.request("GET", "/index.html")
         self.assertEqual(status, 200)

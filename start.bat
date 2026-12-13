@@ -21,7 +21,7 @@ if not defined PY (
 
 echo Cell Bio quiz: http://localhost:%PORT%  (close this window to stop)
 REM Open the browser after a short delay so the server is already listening.
-start "" cmd /c "timeout /t 2 >nul & start "" http://localhost:%PORT%"
+start "" /min cmd /c "timeout /t 2 >nul & start "" http://localhost:%PORT%"
 
 %PY% server.py %PORT%
 if errorlevel 1 (
