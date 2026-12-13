@@ -253,7 +253,7 @@ window.QUIZ_MC = [
   // Endocytosis & Degradation
   ['m56', 'Endocytosis & Degradation', 91, 'Pinocytosis takes up fluid-filled vesicles of ~100 nm formed by…',
     ['COPII', 'Clathrin', 'Actin', 'Cohesin'], 1,
-    'In pinocytosis, clathrin assembles into a cage that deforms the membrane and forms fluid-filled vesicles about 100 nm in diameter.',
+    'In pinocytosis, clathrin assembles into a cage that deforms the membrane and forms fluid-filled vesicles about 100 nm in diameter. This is how the cell takes up fluid by pinocytosis.',
     ['COPII coats vesicles that bud from the ER; it does not form endocytic vesicles.', null, 'Actin is a cytoskeletal filament and is not the coat that shapes the vesicle in this slide.', 'Cohesin ties sister chromatids together during mitosis and has no role in endocytosis.']],
   ['m57', 'Endocytosis & Degradation', 94, 'The lysosome is described as the "stomach of the cell" because it is…',
     ['An acidic compartment full of hydrolases', 'A neutral compartment that makes ATP', 'The site of translation', 'A double-membrane organelle'], 0,
