@@ -49,3 +49,18 @@ test('diagrams are well formed', () => {
     }
   }
 });
+
+test('MC explanations are complete', () => {
+  const sentences = s => (s.match(/[.!?](\s|$)/g) || []).length;
+  for (const m of MC.filter(x => parseInt(x.id.slice(1), 10) <= 42)) {
+    assert.ok(typeof m.explain === 'string' && m.explain.length >= 80, m.id + ' explain too short');
+    assert.ok(sentences(m.explain) >= 2, m.id + ' explain needs >= 2 sentences');
+    assert.ok(Array.isArray(m.whyWrong) && m.whyWrong.length === 4, m.id + ' whyWrong length');
+    assert.strictEqual(m.whyWrong[m.answer], null, m.id + ' whyWrong[answer] must be null');
+    m.whyWrong.forEach((w, i) => {
+      if (i === m.answer) return;
+      assert.ok(typeof w === 'string' && w.trim(), m.id + ' whyWrong[' + i + '] empty');
+      assert.ok(w.trim().split(/\s+/).length <= 25, m.id + ' whyWrong[' + i + '] > 25 words');
+    });
+  }
+});
