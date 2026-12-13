@@ -191,17 +191,17 @@ class ServerTests(unittest.TestCase):
         self.assertEqual(self.get(), (200, {"rev": 1}))
 
     def test_nested_just_under_limit_does_not_drop_connection(self):
-        # Parses fine, but json.dump (deeper call stack in the handler) may hit the recursion limit.
+        # On CPython 3.9 both json.loads and json.dump handle these depths (depth 1000 is
+        # rejected at parse time with 400), so the server answers 200 for every depth below.
+        # Still assert no stray .tmp file is left behind.
         for depth in (700, 800, 850, 900, 940):
             body = '{"rev": 0, "x": ' + "[" * depth + "]" * depth + "}"
             status, _ = self.request("PUT", "/api/progress", body)
-            self.assertIn(status, (200, 400, 500), depth)
-            if status != 200:
-                folder = os.path.dirname(self.save_path)
-                leftovers = os.listdir(folder) if os.path.isdir(folder) else []
-                self.assertEqual([f for f in leftovers if f.endswith(".tmp")], [], depth)
-            else:
-                os.unlink(self.save_path)
+            self.assertEqual(status, 200, depth)
+            folder = os.path.dirname(self.save_path)
+            leftovers = os.listdir(folder) if os.path.isdir(folder) else []
+            self.assertEqual([f for f in leftovers if f.endswith(".tmp")], [], depth)
+            os.unlink(self.save_path)
 
     def test_dump_recursion_error_500_and_tmp_cleaned(self):
         orig = server.json.dump
