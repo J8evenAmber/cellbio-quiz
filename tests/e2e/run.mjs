@@ -1,0 +1,219 @@
+// Dev-only end-to-end check: real server.py + headless Chrome over CDP.
+// Run: node tests/e2e/run.mjs   (needs Google Chrome and python3; not part of `node --test`)
+import { spawn } from 'node:child_process';
+import { mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join, dirname } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import net from 'node:net';
+
+const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
+const CHROME = process.env.CHROME || '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+const tmp = mkdtempSync(join(tmpdir(), 'cellbio-e2e-'));
+const procs = [];
+let failures = 0;
+
+function freePort() {
+  return new Promise(res => { const s = net.createServer(); s.listen(0, '127.0.0.1', () => { const p = s.address().port; s.close(() => res(p)); }); });
+}
+function check(name, ok, detail) {
+  if (!ok) failures++;
+  console.log(`${ok ? 'PASS' : 'FAIL'} ${name}${!ok && detail !== undefined ? '  -> ' + JSON.stringify(detail) : ''}`);
+}
+async function waitFor(fn, ms = 6000) {
+  const end = Date.now() + ms;
+  for (;;) {
+    let v; try { v = await fn(); } catch { v = false; }
+    if (v) return v;
+    if (Date.now() > end) return false;
+    await sleep(60);
+  }
+}
+function cleanup() {
+  for (const p of procs) { try { p.kill('SIGKILL'); } catch {} }
+  try { rmSync(tmp, { recursive: true, force: true }); } catch {}
+}
+process.on('exit', cleanup);
+for (const sig of ['SIGINT', 'SIGTERM']) process.on(sig, () => { cleanup(); process.exit(130); });
+
+// ---- server ----
+const port = await freePort();
+const url = `http://127.0.0.1:${port}/`;
+const server = spawn('python3', ['server.py', String(port)], {
+  cwd: ROOT, stdio: 'ignore', env: { ...process.env, CELLBIO_SAVE_PATH: join(tmp, 'progress.json') } });
+procs.push(server);
+if (!await waitFor(async () => (await fetch(url + 'api/progress')).ok, 8000)) { console.log('FAIL server did not start'); process.exit(1); }
+
+// ---- browser / page helpers ----
+async function launchBrowser() {
+  const dport = await freePort();
+  const proc = spawn(CHROME, ['--headless=new', `--remote-debugging-port=${dport}`, '--window-size=1300,1000',
+    '--no-first-run', '--no-default-browser-check', `--user-data-dir=${mkdtempSync(join(tmp, 'chr-'))}`, 'about:blank'], { stdio: 'ignore' });
+  procs.push(proc);
+  const base = `http://127.0.0.1:${dport}`;
+  const tabs = await waitFor(async () => (await (await fetch(base + '/json')).json()).filter(t => t.type === 'page'), 15000);
+  if (!tabs || !tabs.length) throw new Error('Chrome did not start');
+  return { proc, base, first: tabs[0], used: false };
+}
+async function openPage(b) {
+  let tab;
+  if (!b.used) { tab = b.first; b.used = true; }
+  else tab = await (await fetch(b.base + '/json/new?about:blank', { method: 'PUT' })).json();
+  const ws = new WebSocket(tab.webSocketDebuggerUrl);
+  await new Promise(r => { ws.onopen = r; });
+  let id = 0; const pending = {};
+  const page = { errors: [], puts: 0 };
+  ws.onmessage = m => {
+    const d = JSON.parse(m.data);
+    if (d.id && pending[d.id]) { pending[d.id](d); delete pending[d.id]; }
+    if (d.method === 'Runtime.exceptionThrown') page.errors.push(d.params.exceptionDetails.exception?.description || d.params.exceptionDetails.text);
+    if (d.method === 'Runtime.consoleAPICalled' && d.params.type === 'error') page.errors.push(d.params.args.map(a => a.value ?? a.description).join(' '));
+    if (d.method === 'Log.entryAdded' && d.params.entry.level === 'error') page.errors.push(d.params.entry.text + ' ' + (d.params.entry.url || ''));
+    if (d.method === 'Network.requestWillBeSent' && d.params.request.method === 'PUT') page.puts++;
+  };
+  const send = (method, params = {}) => new Promise(r => { const i = ++id; pending[i] = r; ws.send(JSON.stringify({ id: i, method, params })); });
+  for (const d of ['Runtime', 'Log', 'Page', 'Network']) await send(d + '.enable');
+  page.ev = async expr => {
+    const r = (await send('Runtime.evaluate', { expression: expr, returnByValue: true, awaitPromise: true })).result;
+    if (r.exceptionDetails) throw new Error(r.exceptionDetails.exception?.description || r.exceptionDetails.text);
+    return r.result.value;
+  };
+  page.goto = async u => { await send('Page.navigate', { url: u }); await waitFor(() => page.ev(`!!document.querySelector('h1')`)); };
+  page.until = (expr, ms) => waitFor(() => page.ev(expr), ms);
+  page.text = sel => page.ev(`(document.querySelector(${JSON.stringify(sel)})||{}).textContent||''`);
+  page.clickBtn = (label, exact = true) => page.ev(`(()=>{const b=[...document.querySelectorAll('button')].find(b=>${exact ? `b.textContent.trim()===` : `b.textContent.trim().startsWith(`}${JSON.stringify(label)}${exact ? '' : ')'});if(!b)return false;b.click();return true})()`);
+  page.close = () => { try { ws.close(); } catch {} };
+  return page;
+}
+const qtext = p => p.text('.qtext');
+// Answer the current MC question right or wrong, using the page's own data.
+const answerMC = (p, right) => p.ev(`(()=>{
+  const item = window.QUIZ_MC.find(m => m.q === document.querySelector('.qtext').textContent);
+  const target = ${right} ? item.options[item.answer] : item.options[(item.answer + 1) % 4];
+  const b = [...document.querySelectorAll('.choice')].find(b => b.lastElementChild.textContent === target);
+  b.click(); return item.id; })()`);
+const navSquare = (p, n) => p.ev(`(()=>{const s=document.querySelectorAll('#nav .sq')[${n - 1}]; s.click(); return true})()`);
+const homeResume = p => p.ev(`(()=>{const b=[...document.querySelectorAll('button')].find(b=>b.textContent.startsWith('Resume'));return b?b.textContent.trim():''})()`);
+
+let b1, b2;
+try {
+  // ---- 1. answer 2 MC questions (one wrong) ----
+  b1 = await launchBrowser();
+  const a = await openPage(b1);
+  await a.goto(url);
+  check('home loads, no banner', await a.until(`!!document.querySelector('.topics') && !document.querySelector('#banner:not([hidden])')`));
+  // Translation only, no shuffle => 5 MC then 1 diagram, in data order
+  await a.ev(`(()=>{[...document.querySelectorAll('button.link')].find(b=>b.textContent==='None').click()})()`);
+  await a.ev(`(()=>{[...document.querySelectorAll('.topics label')].find(l=>l.textContent.startsWith('Translation')).querySelector('input').click();
+    [...document.querySelectorAll('.opts label')].find(l=>l.textContent.startsWith('Shuffle')).querySelector('input').click();})()`);
+  await a.clickBtn('Start');
+  await a.until(`!!document.querySelector('.choice')`);
+  const total = await a.ev(`document.querySelectorAll('#nav .sq').length`);
+  check('navigator has one square per item (6)', total === 6, total);
+  const q1 = await qtext(a);
+  await answerMC(a, true);
+  await a.until(`document.querySelector('.explain')`);
+  await a.clickBtn('Next', false);
+  await a.until(`document.querySelector('.qtext').textContent !== ${JSON.stringify(q1)}`);
+  const wrongId = await answerMC(a, false);
+  await a.until(`document.querySelector('.whywrong')`);
+  const why = await a.text('.whywrong'), expl = await a.text('.explain');
+  const item = await a.ev(`window.QUIZ_MC.find(m=>m.id===${JSON.stringify(wrongId)})`);
+  check('why-wrong line shown for the picked option', why.startsWith('Why not ') && why.includes(item.whyWrong[(item.answer + 1) % 4]), why);
+  check('explanation shows the correct answer, text and slide', expl.includes(item.options[item.answer]) && expl.includes(item.explain) && expl.includes(`slide ${item.slide}`), expl);
+  const nav = await a.ev(`({g:document.querySelectorAll('#nav .sq.correct').length, r:document.querySelectorAll('#nav .sq.wrong').length})`);
+  check('navigator shows one green and one red', nav.g === 1 && nav.r === 1, nav);
+
+  // ---- 2. Previous -> locked review ----
+  await a.clickBtn('← Previous');
+  await a.until(`document.querySelector('.qtext').textContent === ${JSON.stringify(q1)}`);
+  const rev = await a.ev(`({dis:[...document.querySelectorAll('.choice')].every(b=>b.disabled), ex:!!document.querySelector('.explain'), ww:!!document.querySelector('.whywrong')})`);
+  check('Previous shows locked review with explanation', rev.dis && rev.ex && !rev.ww, rev);
+
+  // ---- 3. navigator jump ----
+  await navSquare(a, 5);
+  const q5 = await a.until(`document.getElementById('progress-label').textContent.startsWith('5 ')`);
+  check('navigator square 5 jumps to question 5', !!q5);
+
+  // ---- 4. Save & exit -> Resume ----
+  await a.clickBtn('Save & exit');
+  const label = await a.until(`[...document.querySelectorAll('button')].some(b=>b.textContent.startsWith('Resume'))`) && await homeResume(a);
+  check('home shows Resume (question 5 of 6, 2 answered)', label === 'Resume (question 5 of 6, 2 answered)', label);
+  const onDisk = await waitFor(async () => (await (await fetch(url + 'api/progress')).json()).run?.index === 4);
+  check('save file on disk records the current question', !!onDisk);
+  a.close(); b1.proc.kill('SIGKILL');
+
+  // ---- 5. fresh browser, still resumable ----
+  b2 = await launchBrowser();
+  const p = await openPage(b2);
+  await p.goto(url);
+  await p.until(`[...document.querySelectorAll('button')].some(b=>b.textContent.startsWith('Resume'))`);
+  check('fresh browser still shows Resume (save is on disk)', (await homeResume(p)) === 'Resume (question 5 of 6, 2 answered)', await homeResume(p));
+
+  // ---- 6. resume at 5, answer the diagram with one wrong pick ----
+  await p.clickBtn('Resume', false);
+  await p.until(`!!document.querySelector('.qtext')`);
+  const at5 = await p.text('#progress-label');
+  check('Resume lands on question 5', at5.startsWith('5 '), at5);
+  check('resumed navigator keeps green and red marks', await a_navLocked(p));
+  await navSquare(p, 6);
+  await p.until(`document.querySelectorAll('.blank select').length > 0`);
+  await p.ev(`(()=>{const d=window.QUIZ_DIAGRAMS.find(d=>d.topic==='Translation'); const sels=[...document.querySelectorAll('.blank select')];
+    sels.forEach((s,i)=>{ s.value = i===0 ? d.blanks[1].answer : d.blanks[i].answer; s.dispatchEvent(new Event('change')); });})()`);
+  await p.clickBtn('Check');
+  await p.until(`document.body.textContent.includes('You chose')`);
+  const dtext = await p.ev(`document.querySelector('.blanks').textContent`);
+  check('diagram shows "You chose" and "Correct:" for the wrong blank', dtext.includes('You chose') && dtext.includes('Correct:'), dtext.slice(0, 200));
+  const locked = await p.ev(`[...document.querySelectorAll('.blank select')].every(s=>s.disabled)`);
+  check('diagram selects lock after Check', locked);
+
+  // ---- 7. stale tab -> 409 banner ----
+  const bPage = await openPage(b2);
+  await bPage.goto(url);
+  await bPage.until(`[...document.querySelectorAll('button')].some(b=>b.textContent.startsWith('Resume'))`);
+  await bPage.clickBtn('Resume', false);
+  await bPage.until(`!!document.querySelector('.qtext')`);
+  await navSquare(bPage, 5);
+  await bPage.until(`document.querySelector('.choice:not(:disabled)')`);
+  await answerMC(bPage, true);
+  await bPage.until(`document.querySelectorAll('#nav .sq.correct').length >= 2`);
+  await sleep(400); // let the save finish
+  await navSquare(p, 5);
+  await p.until(`document.querySelector('.choice:not(:disabled)')`);
+  await answerMC(p, true);
+  const banner = await p.until(`(()=>{const b=document.getElementById('banner');return b&&!b.hidden&&b.textContent.includes('Newer progress was saved in another window. Reload to continue.')})()`);
+  check('stale tab shows the 409 banner', !!banner, await p.text('#banner'));
+  check('banner has a Reload button', await p.ev(`!![...document.querySelectorAll('#banner button')].find(b=>b.textContent==='Reload')`));
+  const putsBefore = p.puts;
+  await navSquare(p, 3); await p.until(`document.querySelector('.choice:not(:disabled)')`);
+  await answerMC(p, true); await sleep(500);
+  check('no further PUTs after 409', p.puts === putsBefore, [putsBefore, p.puts]);
+
+  // ---- 8. kill the server -> can't-save banner ----
+  server.kill('SIGKILL'); await sleep(400);
+  await navSquare(bPage, 4); await bPage.until(`document.querySelector('.choice:not(:disabled)')`);
+  await answerMC(bPage, true);
+  const cant = await bPage.until(`(()=>{const b=document.getElementById('banner');return b&&!b.hidden&&b.textContent.includes("Progress can't be saved")})()`);
+  check("server killed: can't-save banner appears", !!cant, await bPage.text('#banner'));
+  const still = await bPage.ev(`document.querySelectorAll('#nav .sq.correct').length >= 3`);
+  check('quiz keeps working in memory after save failure', still);
+  await bPage.goto(url).catch(() => {});
+
+  // ---- 9. console errors ----
+  const expected = /Failed to load resource|ERR_CONNECTION|ERR_EMPTY|Failed to fetch|409|Conflict/i;
+  const bad = [...a.errors, ...p.errors, ...bPage.errors].filter(e => !expected.test(e));
+  check('no unexpected console errors', bad.length === 0, bad);
+} catch (e) {
+  failures++;
+  console.log('FAIL exception: ' + (e && e.stack || e));
+} finally {
+  cleanup();
+}
+console.log(failures ? `\n${failures} check(s) FAILED` : '\nall checks passed');
+process.exit(failures ? 1 : 0);
+
+async function a_navLocked(p) {
+  // square 1 should be green (correct) after resume
+  return p.ev(`document.querySelectorAll('#nav .sq')[0].classList.contains('correct') && document.querySelectorAll('#nav .sq')[1].classList.contains('wrong')`);
+}

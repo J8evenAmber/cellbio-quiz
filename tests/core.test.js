@@ -58,26 +58,9 @@ test('summarize totals per topic', () => {
   assert.deepStrictEqual(s, { Proteins: { right: 1, total: 2 }, Enzymes: { right: 1, total: 1 } });
 });
 
-test('loadProgress tolerates garbage and missing', () => {
-  assert.deepStrictEqual(Q.loadProgress('garbage{'), { missed: [] });
-  assert.deepStrictEqual(Q.loadProgress(null), { missed: [] });
-  assert.deepStrictEqual(Q.loadProgress('{"missed":"notarray"}'), { missed: [] });
-  assert.deepStrictEqual(Q.loadProgress('{"missed":["m1"]}'), { missed: ['m1'] });
-});
-
 test('updateMissed adds wrong and removes right', () => {
   const r = Q.updateMissed(['m1', 'm2'], [{ id: 'm1', correct: true }, { id: 'd1', correct: false }]);
   assert.deepStrictEqual(r.sort(), ['d1', 'm2']);
-});
-
-test('shuffleOptions keeps the correct answer attached to its text', () => {
-  const item = { options: ['a', 'b', 'c', 'd'], answer: 1 };
-  for (let k = 0; k < 20; k++) {
-    const s = Q.shuffleOptions(item);
-    assert.strictEqual(s.options[s.answer], 'b');
-    assert.deepStrictEqual([...s.options].sort(), ['a', 'b', 'c', 'd']);
-  }
-  assert.deepStrictEqual(item.options, ['a', 'b', 'c', 'd']);
 });
 
 // ---- run state ----
@@ -99,6 +82,16 @@ test('newRun stores a permutation per MC item and none for diagrams', () => {
   assert.deepStrictEqual(run.settings, { mode: 'all' });
   assert.deepStrictEqual(Object.keys(run.optionOrder).sort(), ['m1', 'm2']);
   for (const id of ['m1', 'm2']) assert.deepStrictEqual([...run.optionOrder[id]].sort(), [0, 1, 2, 3]);
+});
+
+test('newRun keeps the given item order when settings.shuffle is false', () => {
+  const items = runItems();
+  const zero = () => 0; // a shuffle with this rng would reorder
+  assert.notDeepStrictEqual(Q.newRun(items, {}, zero).order, items.map(i => i.id));
+  const run = Q.newRun(items, { shuffle: false }, zero);
+  assert.deepStrictEqual(run.order, items.map(i => i.id));
+  assert.deepStrictEqual(Object.keys(run.optionOrder).sort(), ['m1', 'm2']);
+  assert.notDeepStrictEqual(run.optionOrder.m1, [0, 1, 2, 3]);
 });
 
 test('answerMC records the original index and locks', () => {

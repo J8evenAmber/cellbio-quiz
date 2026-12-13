@@ -20,12 +20,6 @@
     return a;
   }
 
-  // Returns new {options, answer} with options shuffled and answer re-pointed at the same text.
-  function shuffleOptions(item, rng) {
-    const order = shuffle(item.options.map((_, i) => i), rng);
-    return { options: order.map(i => item.options[i]), answer: order.indexOf(item.answer) };
-  }
-
   function gradeMC(item, choiceIdx) {
     return choiceIdx === item.answer;
   }
@@ -44,14 +38,6 @@
     return out;
   }
 
-  function loadProgress(str) {
-    try {
-      const p = JSON.parse(str);
-      if (p && Array.isArray(p.missed)) return { missed: p.missed.filter(x => typeof x === 'string') };
-    } catch (e) { /* fall through */ }
-    return { missed: [] };
-  }
-
   function updateMissed(missed, results) {
     const s = new Set(missed);
     for (const r of results) r.correct ? s.delete(r.id) : s.add(r.id);
@@ -63,7 +49,8 @@
   const isPerm4 = a => Array.isArray(a) && a.length === 4 && [0, 1, 2, 3].every(n => a.includes(n));
 
   function newRun(items, settings, rng) {
-    const order = shuffle(items.map(i => i.id), rng);
+    const ids = items.map(i => i.id);
+    const order = settings && settings.shuffle === false ? ids : shuffle(ids, rng);
     const optionOrder = {};
     for (const it of items) if (it.kind === 'mc') optionOrder[it.id] = shuffle([0, 1, 2, 3], rng);
     return { order, index: 0, answers: {}, optionOrder, settings: Object.assign({}, settings), finished: false };
@@ -161,7 +148,7 @@
     return { version: 1, rev, run, missed };
   }
 
-  const api = { filterItems, shuffle, shuffleOptions, gradeMC, gradeDiagram, summarize, loadProgress, updateMissed,
+  const api = { filterItems, shuffle, gradeMC, gradeDiagram, summarize, updateMissed,
     newRun, answerMC, answerDiagram, goTo, itemStatus, runStats, finishRun, restoreRun, parseSave, makeSave };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.QuizCore = api;
